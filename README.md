@@ -4,6 +4,8 @@ Backend and AWS infrastructure for SplitGate Lifers statistics. SGL collects obs
 
 This initial repository contains the agreed design and implementation structure. API handlers, deployable infrastructure and production contract schemas are not implemented yet. No AWS resources are created by opening or cloning it.
 
+The backend repository is currently hosted at [djcowchaser/SplitStatsInfra](https://github.com/djcowchaser/SplitStatsInfra), with transfer to the SGLifers organization planned later. SGL and SplitStatsWeb remain in their existing repositories.
+
 ## Responsibilities
 
 - Authenticated observation intake with durable receipts and idempotent processing.
@@ -34,7 +36,7 @@ This initial repository contains the agreed design and implementation structure.
 
 ## Design and budget
 
-Read [the architecture](docs/stats-design.md), [source review](docs/stats-source-review.md) and [cost projections](docs/stats-costs.md). The preferred AWS region is `us-west-2`, with on-demand DynamoDB and lightweight Lambda processing. The modeled service cost is $3–7/month, with a $10/month statistics planning allowance within the planned $30/month account-wide budget. Those figures are estimates, not hard spending caps.
+Read [the architecture](docs/stats-design.md), [source review](docs/stats-source-review.md), [cost projections](docs/stats-costs.md) and [implementation readiness notes](docs/implementation-readiness.md). The preferred AWS region is `us-west-2`, with on-demand DynamoDB and lightweight Lambda processing. The modeled service cost is $3–7/month, with a $10/month statistics planning allowance within the planned $30/month account-wide budget. Those figures are estimates, not hard spending caps.
 
 Historical contributions remain private for totals and repairs even after they leave the public latest-ten lists. Tournament data is explicitly event-scoped. Missing statistics remain unknown rather than becoming zeros. The first collector uses game logs; scoreboard/memory metrics can arrive as later observations.
 
