@@ -13,6 +13,10 @@ The initial implementation is locally tested and has **not been deployed to AWS*
 - Reviewed tournament imports retain separate event totals and preserve missing scoreboard coverage. The original static archive remains usable independently.
 - A statistics budget guard subscribes to the existing sharing budget topic. The account-wide source default is $30, with alerts above $15/$24/$30; no live budget change has occurred. The estimated statistics cost is $3–7/month, with a $10 planning allowance inside that account budget. These are estimates, not spending caps.
 
+## Agent handoff
+
+Read [the self-contained continuation notes](docs/agent-handoff.md) for the current delivery blocker, exact tested commits and recoverable Git bundles for SGL, SplitStatsWeb and SGL-Discord-Bot. Their implementations are preserved here while private staging repository creation is blocked by connector permissions.
+
 ## Local validation
 
 Use Python 3.13 in an isolated environment:
