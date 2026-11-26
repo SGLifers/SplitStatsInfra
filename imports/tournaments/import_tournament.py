@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 from splitstats.model import canonical, digest, validate
 
 
-def convert(raw, event_id, title, date, aliases=None, source_revision=1):
+def convert(
+    raw, event_id, title, date, aliases=None, source_revision=1, source_commit=None
+):
     prefix = b"window.SPLITSTATS_DATA = "
     stripped = raw.strip()
     if not stripped.startswith(prefix) or not stripped.endswith(b";"):
@@ -27,6 +29,9 @@ def convert(raw, event_id, title, date, aliases=None, source_revision=1):
         "date": date,
         "sourceHash": hashlib.sha256(raw).hexdigest(),
     }
+
+    if source_commit:
+        event["sourceCommit"] = source_commit
 
     def name(value):
         return aliases.get(value, value)
@@ -142,17 +147,29 @@ if __name__ == "__main__":
     p.add_argument("--event-id", required=True)
     p.add_argument("--title", required=True)
     p.add_argument("--date", required=True)
-    p.add_argument("--aliases", type=Path)
+    mapping = p.add_mutually_exclusive_group()
+    mapping.add_argument("--aliases", type=Path)
+    mapping.add_argument("--manifest", type=Path)
     p.add_argument("--revision", type=int, default=1)
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
+    raw = a.data.read_bytes()
+    manifest = json.loads(a.manifest.read_text()) if a.manifest else {}
+    if manifest and (
+        manifest.get("eventId") != a.event_id
+        or manifest.get("sourceHash") != hashlib.sha256(raw).hexdigest()
+    ):
+        raise SystemExit(
+            "Manifest event/source hash mismatch; review the input before importing."
+        )
     values = convert(
-        a.data.read_bytes(),
+        raw,
         a.event_id,
         a.title,
         a.date,
-        json.loads(a.aliases.read_text()) if a.aliases else None,
+        json.loads(a.aliases.read_text()) if a.aliases else manifest.get("aliases"),
         a.revision,
+        manifest.get("sourceCommit"),
     )
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_bytes(canonical(values))

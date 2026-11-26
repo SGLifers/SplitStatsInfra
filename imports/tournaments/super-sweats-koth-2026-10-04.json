@@ -1,0 +1,14 @@
+{
+  "eventId": "super-sweats-koth-2026-10-04",
+  "sourceRepository": "SGLifers/SplitStatsWeb",
+  "sourceCommit": "79a643f04acb35518a485a7c959c3b8c0a53d2f2",
+  "sourceHash": "2c78e42b1702d118394b6c71a27ef8996085acb394a61f09bdf8aae211c2f306",
+  "mappingEvidence": "Exact spellings from the approved dataset, using the existing build_data.py player_key aliases. Event-only; not a community identity rule.",
+  "aliases": {
+    "Robos729tv": "Robos729ᵗᵗᵛ",
+    "luluijn": "lulujin",
+    "wgrid93 I SGLIFERS": "wgrid93",
+    "wgrid93 | SGLIFERS": "wgrid93",
+    "J0gabonito-Discord.g": "J0gabonito-Discord.gg/sglifers"
+  }
+}

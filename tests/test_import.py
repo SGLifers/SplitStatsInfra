@@ -65,6 +65,21 @@ class Tournament(unittest.TestCase):
         boards = [v for v in first if v["source"] == "scoreboard"]
         self.assertEqual(len(boards), 1)
         self.assertEqual(boards[0]["participants"][0]["metrics"]["combat.kills"], 0)
+        # A reviewed OCR spelling must be reconciled before participant IDs exist.
+        variant = json.loads(json.dumps(d))
+        variant["scoreboards"][0]["Player"] = "Alice truncated"
+        variant_raw = ("window.SPLITSTATS_DATA = " + json.dumps(variant) + ";").encode()
+        reconciled = module.convert(
+            variant_raw,
+            "test-event",
+            "Test Event",
+            "2026-10-04T00:00:00Z",
+            {"Alice truncated": "Alice"},
+            source_commit="reviewed-source",
+        )
+        self.assertTrue(all(len(v["participants"]) == 1 for v in reconciled))
+        self.assertEqual(reconciled[1]["participants"][0]["metrics"]["combat.kills"], 0)
+        self.assertEqual(reconciled[0]["event"]["sourceCommit"], "reviewed-source")
         revised = module.convert(
             raw, "test-event", "Test Event", "2026-10-04T00:00:00Z", source_revision=2
         )
