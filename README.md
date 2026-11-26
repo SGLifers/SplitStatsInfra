@@ -40,4 +40,6 @@ Read [the architecture](docs/stats-design.md), [source review](docs/stats-source
 
 Historical contributions remain private for totals and repairs even after they leave the public latest-ten lists. Identified bot players are excluded from public player statistics and leaderboards. Tournament data is explicitly event-scoped. Missing statistics remain unknown rather than becoming zeros. The first collector uses game logs; scoreboard/memory metrics can arrive as later observations.
 
+SGL's Hosting tab will offer **Collect stats** when opening a lobby, enabled by default for each new lobby. That choice controls collection for the lobby session; actual match collection still requires verified game/log hosting evidence.
+
 Implementation starts by validating real sanitized Windows host logs and publishing a concrete versioned contract. Keep secrets, raw game logs, local databases, generated private data and deployment outputs out of Git. Deployments require an explicit target AWS account/profile and must preserve existing budget pauses; no workflow in this initial scaffold deploys automatically.

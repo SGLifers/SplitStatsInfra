@@ -1,6 +1,6 @@
 # Implementation readiness
 
-The architecture is ready for implementation of the contracts, log parser, local outbox, authenticated intake, private persistence and materialized public read models. Only the collection-workflow choice remains pending confirmation; it does not require redesigning persistence. Historical alias backfill and bot-player exclusion are confirmed.
+The architecture is ready for implementation of the contracts, log parser, local outbox, authenticated intake, private persistence and materialized public read models. Historical alias backfill, bot-player exclusion and the Hosting collection workflow are confirmed. No product-policy questions remain open for the initial implementation; pilot/deployment inputs are listed below.
 
 ## Confirmed scope
 
@@ -13,15 +13,16 @@ The architecture is ready for implementation of the contracts, log parser, local
 - Admins establish Discord/game-name mappings initially and maintain aliases through authorized commands.
 - Adding an alias backfills matching, unambiguous retained history by default. Explicit effective-date limits remain available; collisions stay unresolved. Reindex affected totals, rankings and recent lists.
 - Exclude identified bot players from public player statistics and leaderboards. Human players remain eligible in mixed matches; uncertainty is preserved rather than guessing bot/human identity from a name. This records "Exclude bots" as participant exclusion, not exclusion of every mixed match.
+- Put a **Collect stats** option beside Open Lobby on SGL's Hosting tab, checked by default for a new lobby. The captured choice applies to that lobby session; it is not a one-time global opt-in or a separate manual stats-start workflow.
 - Plan a $30/month account-wide budget, with a $10 statistics planning allowance within it. No live budget changes or deployments have occurred.
 
-## Product choices awaiting confirmation
+## Confirmed collection workflow
 
-| Choice | Proposed behavior | Implementation consequence |
-| --- | --- | --- |
-| Collection workflow | Host enables collection once; SGL then collects/uploads automatically while hosting and authorized | Persist a per-user preference, check SERVER authority, and visibly show collection/upload state; manual session controls are the alternative |
+The host can uncheck Collect stats before opening a lobby. Capture the setting with the open request, retain it across retries of that same request, and keep it fixed for the open lobby. A checked successful Open Lobby action arms a collection session for that host/lobby; an unchecked action does not start collection for it. Reset the option to checked for a new lobby rather than silently persisting a previous lobby's opt-out as the new default.
 
-The reviewed log fields cannot reliably distinguish every bot from every human or verify every custom ruleset. Preserve uncertainty and source coverage in either policy rather than silently promoting incomplete evidence.
+Open Lobby still manages the Discord announcement; it does not establish that the game lobby exists or that a match has started. Collection must verify current game/log identity and SERVER authority and apply the normal match-lifecycle rules. Show waiting/collecting/upload status on Hosting. Successful Close Lobby, sign-out/account change or application shutdown ends new capture for that session; preserve legitimate queued observations for authorized retry. An interrupted active match remains incomplete, and a collection fault is reported independently of the Discord announcement.
+
+The reviewed log fields cannot reliably distinguish every bot from every human or verify every custom ruleset. Preserve uncertainty and source coverage rather than silently promoting incomplete evidence.
 
 ## Inputs needed for the pilot and rollout
 
