@@ -10,7 +10,7 @@ The backend repository is currently hosted at [djcowchaser/SplitStatsInfra](http
 
 - Authenticated observation intake with durable receipts and idempotent processing.
 - Private S3 archives, DynamoDB persistence, indexing and precomputed public read models.
-- Player/Discord links, admin-managed aliases and rare historical reindex jobs.
+- Player/Discord links and admin-managed aliases, with matching historical stats backfilled by default and rare historical reindex jobs.
 - Public totals, leaderboards and the latest ten matches per player or gamemode.
 - Curated tournament imports in an event scope separate from community totals.
 - Versioned API contracts consumed independently by SGL and SplitStatsWeb.
@@ -38,6 +38,6 @@ The backend repository is currently hosted at [djcowchaser/SplitStatsInfra](http
 
 Read [the architecture](docs/stats-design.md), [source review](docs/stats-source-review.md), [cost projections](docs/stats-costs.md) and [implementation readiness notes](docs/implementation-readiness.md). The preferred AWS region is `us-west-2`, with on-demand DynamoDB and lightweight Lambda processing. The modeled service cost is $3–7/month, with a $10/month statistics planning allowance within the planned $30/month account-wide budget. Those figures are estimates, not hard spending caps.
 
-Historical contributions remain private for totals and repairs even after they leave the public latest-ten lists. Tournament data is explicitly event-scoped. Missing statistics remain unknown rather than becoming zeros. The first collector uses game logs; scoreboard/memory metrics can arrive as later observations.
+Historical contributions remain private for totals and repairs even after they leave the public latest-ten lists. Identified bot players are excluded from public player statistics and leaderboards. Tournament data is explicitly event-scoped. Missing statistics remain unknown rather than becoming zeros. The first collector uses game logs; scoreboard/memory metrics can arrive as later observations.
 
 Implementation starts by validating real sanitized Windows host logs and publishing a concrete versioned contract. Keep secrets, raw game logs, local databases, generated private data and deployment outputs out of Git. Deployments require an explicit target AWS account/profile and must preserve existing budget pauses; no workflow in this initial scaffold deploys automatically.

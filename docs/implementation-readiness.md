@@ -1,6 +1,6 @@
 # Implementation readiness
 
-The architecture is ready for implementation of the contracts, log parser, local outbox, authenticated intake, private persistence and materialized public read models. Three product-policy choices remain pending confirmation; none requires redesigning the persistence model. Keep policy configurable and avoid hardcoding the proposed choices as established decisions.
+The architecture is ready for implementation of the contracts, log parser, local outbox, authenticated intake, private persistence and materialized public read models. Only the collection-workflow choice remains pending confirmation; it does not require redesigning persistence. Historical alias backfill and bot-player exclusion are confirmed.
 
 ## Confirmed scope
 
@@ -11,14 +11,14 @@ The architecture is ready for implementation of the contracts, log parser, local
 - Publish collected-history totals and leaderboards plus at most the latest ten community matches per player/gamemode. Keep historical contributions private for repairs.
 - Preserve the existing six-match curated tournament under its own event scope, separate from community totals.
 - Admins establish Discord/game-name mappings initially and maintain aliases through authorized commands.
+- Adding an alias backfills matching, unambiguous retained history by default. Explicit effective-date limits remain available; collisions stay unresolved. Reindex affected totals, rankings and recent lists.
+- Exclude identified bot players from public player statistics and leaderboards. Human players remain eligible in mixed matches; uncertainty is preserved rather than guessing bot/human identity from a name. This records "Exclude bots" as participant exclusion, not exclusion of every mixed match.
 - Plan a $30/month account-wide budget, with a $10 statistics planning allowance within it. No live budget changes or deployments have occurred.
 
 ## Product choices awaiting confirmation
 
 | Choice | Proposed behavior | Implementation consequence |
 | --- | --- | --- |
-| Alias backfill default | Adding an alias attaches unambiguous retained historical observations by default, with explicit date limits available | Identity resolution and affected old/new player totals/recent lists are reindexed; collisions stay unresolved |
-| Bot-enabled matches | Include eligible human-player statistics and exclude identified bot rows; disclose unresolved identity/bot coverage | Eligibility policy operates per participant; excluding whole bot-enabled matches is an alternative |
 | Collection workflow | Host enables collection once; SGL then collects/uploads automatically while hosting and authorized | Persist a per-user preference, check SERVER authority, and visibly show collection/upload state; manual session controls are the alternative |
 
 The reviewed log fields cannot reliably distinguish every bot from every human or verify every custom ruleset. Preserve uncertainty and source coverage in either policy rather than silently promoting incomplete evidence.
