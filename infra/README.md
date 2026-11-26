@@ -1,9 +1,9 @@
 # Infrastructure
 
-Versioned AWS infrastructure and operator deployment scripts belong here. Planned resources include HTTP API/Lambda, on-demand DynamoDB, private S3 observation/projection storage, SQS processing/dead letter queues and bounded monitoring. Hosting resources may serve SplitStatsWeb's separately built frontend assets, but frontend source and builds remain owned by that repository.
+[template.json](template.json) defines Lambda/HTTP API, on-demand DynamoDB with PITR, retained private versioned S3 storage, processing/dead-letter queues, reconciliation, alarms and a statistics budget guard. Optional private S3/CloudFront web hosting serves SplitStatsWeb's separate build. The web bucket never contains private observations.
 
-Use `us-west-2` unless deployment configuration explicitly chooses otherwise. Require an explicit account/profile and validate the caller before changes. Separate frontend deployment permissions from backend/indexer/archive permissions. Never store credentials or generated deployment outputs in Git.
+The existing SGL sharing stack owns the single $30 account-wide budget. This stack subscribes to its `BudgetCutoffTopicArn`; it does not create another budget. A pause blocks the API and stops queue consumption while retaining queued data. Explicit acknowledged resume is coordinated with sharing. Billing delays, storage and cached/static delivery mean the budget is not a hard cap.
 
-The existing SGL sharing stack owns the account-wide budget. Plan its increase from the repository's current $10 default to $30/month, retaining actual-cost alerts at $15/$24/$30 and explicit operator-controlled resume. Extend coordinated pause coverage to statistics resources before launch; a separate stack must not create a competing account-wide budget. Billing delays and continuing storage costs mean this is not a hard cap.
+Use [parameters.example.json](parameters.example.json) and the [deployment guide](../docs/deployment.md) on a credentialed operator machine. `scripts/deploy.py` verifies account and artifact-bucket ownership, checks both guards, preserves pauses and unspecified parameters, then waits for stack completion. Plan-only uses read-only AWS checks. CI never calls the deployment script.
 
-No deployable template or automatic deployment is included in this initial scaffold. See [the architecture](../docs/stats-design.md#account-budget-plan) and [cost model](../docs/stats-costs.md).
+Validate locally with `cfn-lint -r us-west-2 -t infra/template.json`. No AWS resources have been deployed by this implementation work.

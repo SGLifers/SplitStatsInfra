@@ -1,0 +1,4 @@
+-r requirements.txt
+moto[dynamodb,s3,sqs]>=5.1,<6
+jsonschema>=4.20,<5
+cfn-lint>=1.40,<2

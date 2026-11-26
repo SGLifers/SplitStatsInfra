@@ -1,0 +1,14 @@
+{
+  "GuildId": "REPLACE_WITH_GUILD_ID",
+  "BotSecretArn": "REPLACE_WITH_EXISTING_BOT_SECRET_ARN",
+  "SharedBudgetTopicArn": "REPLACE_WITH_SGL_SHARING_BUDGET_CUTOFF_TOPIC_ARN",
+  "AlarmEmail": "REPLACE_WITH_MONITORED_EMAIL",
+  "HostRoleIds": "",
+  "AdminRoleIds": "",
+  "HostIds": "",
+  "AdminIds": "",
+  "DiscordPublicKey": "",
+  "StatisticsEnabled": "false",
+  "FrontendOrigin": "https://sglifers.github.io",
+  "EnableWebHosting": "false"
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "observationId": "2ca5e2cc404c1277f356af004fdc83318f6004ec2238b957235f654406aa9d08",
+  "matchKey": {
+    "collectorId": "collector",
+    "sourceGenerationId": "generation",
+    "matchStartOffset": 72
+  },
+  "source": "game_log",
+  "sourceRevision": 1,
+  "startedAt": null,
+  "endedAt": null,
+  "clockStatus": "unverified",
+  "sourceTimestampRaw": "2026.11.26-12.00.04:000",
+  "completion": "complete",
+  "sourceRole": "server",
+  "mode": {
+    "family": "domination",
+    "rulesScope": "unknown"
+  },
+  "map": "/Game/Maps/Abyss",
+  "participants": [
+    {
+      "id": "p7415e63e9e03eeaa32c5b99f",
+      "displayName": "Other",
+      "isBot": null
+    },
+    {
+      "id": "p777fafc6327bee9b4614d6ed",
+      "displayName": "Rénée",
+      "isBot": null
+    }
+  ],
+  "rounds": [
+    {
+      "ordinal": 1,
+      "winners": [
+        "Team_0"
+      ],
+      "scores": [
+        {
+          "label": "Team_0",
+          "kind": "team",
+          "value": 7
+        },
+        {
+          "label": "Rénée",
+          "kind": "player",
+          "value": 1200
+        },
+        {
+          "label": "Team_1",
+          "kind": "team",
+          "value": 4
+        },
+        {
+          "label": "Other",
+          "kind": "player",
+          "value": 900
+        }
+      ],
+      "outcome": "Experience.Outcome.Winner",
+      "reason": "TimeLimit"
+    }
+  ],
+  "medals": [
+    {
+      "position": 184,
+      "code": "MD_Defender",
+      "displayName": "Rénée",
+      "participantId": "p777fafc6327bee9b4614d6ed"
+    }
+  ],
+  "finishReason": "postgame",
+  "authorityLost": false
+}

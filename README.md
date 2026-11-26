@@ -1,45 +1,44 @@
 # SplitStatsInfra
 
-Backend and AWS infrastructure for SplitGate Lifers statistics. SGL collects observations; SplitStatsInfra stores, indexes and serves them; SplitStatsWeb renders the public dashboard and tournament pages.
+Backend, contracts and AWS infrastructure for SplitGate Lifers statistics. [SGL](https://github.com/SGLifers/SGL) collects observations; this service stores, indexes and serves them; [SplitStatsWeb](https://github.com/SGLifers/SplitStatsWeb) renders the public dashboard and tournament archive. [SGL-Discord-Bot](https://github.com/SGLifers/SGL-Discord-Bot) forwards signed administrator commands.
 
-This initial repository contains the agreed design and implementation structure. API handlers, deployable infrastructure and production contract schemas are not implemented yet. No AWS resources are created by opening or cloning it.
+The initial implementation is locally tested and has **not been deployed to AWS**. Collection starts with game logs. Scoreboard and memory extraction remain future collectors; their metric names and enrichment contract are supported. Real Windows host logs and live AWS/Discord integration still need a pilot.
 
-The backend repository is currently hosted at [djcowchaser/SplitStatsInfra](https://github.com/djcowchaser/SplitStatsInfra), with transfer to the SGLifers organization planned later. SGL and SplitStatsWeb remain in their existing repositories.
+## Behavior
 
-## Responsibilities
+- Authenticated, actor-bound intake, immutable private S3 observations, durable receipts and idempotent SQS processing.
+- On-demand DynamoDB contributions and precomputed public totals/rankings; latest **ten** matches per player or gamemode. Older contributions stay private for repairs.
+- Discord identity links and exact Unicode-normalized aliases. New aliases backfill unambiguous history by default. Administrator repair jobs use checkpointed batches; bots are excluded.
+- Unknown/missing/conflicted values remain distinct from zero. Raw log scores never become inferred kills, damage or XP.
+- Reviewed tournament imports retain separate event totals and preserve missing scoreboard coverage. The original static archive remains usable independently.
+- A statistics budget guard subscribes to the existing sharing budget topic. The account-wide source default is $30, with alerts above $15/$24/$30; no live budget change has occurred. The estimated statistics cost is $3–7/month, with a $10 planning allowance inside that account budget. These are estimates, not spending caps.
 
-- Authenticated observation intake with durable receipts and idempotent processing.
-- Private S3 archives, DynamoDB persistence, indexing and precomputed public read models.
-- Player/Discord links and admin-managed aliases, with matching historical stats backfilled by default and rare historical reindex jobs.
-- Public totals, leaderboards and the latest ten matches per player or gamemode.
-- Curated tournament imports in an event scope separate from community totals.
-- Versioned API contracts consumed independently by SGL and SplitStatsWeb.
-- AWS deployment, monitoring, recovery and coordination with the existing account budget controls.
+## Local validation
+
+Use Python 3.13 in an isolated environment:
+
+```sh
+python -m venv .venv
+# Activate the environment, then:
+pip install -r requirements-dev.txt
+PYTHONPATH=backend python -m unittest discover -s tests -v
+cfn-lint -r us-west-2 -t infra/template.json
+python scripts/package.py --output artifacts/splitstats.zip
+```
+
+Tests use synthetic data and Moto/mocks, without AWS credentials. The package targets Lambda Python 3.13 ARM64. `scripts/serve-local.py` runs an isolated in-memory API for frontend development; its development identity bypass exists only in that script.
 
 ## Repository layout
 
 | Directory | Purpose |
 | --- | --- |
 | [backend](backend/README.md) | Intake/read/admin handlers, indexing and storage adapters |
-| [infra](infra/README.md) | AWS resources, deployment and operational configuration |
-| [contracts](contracts/README.md) | Authoritative schemas, API definitions and compatibility fixtures |
-| [imports/tournaments](imports/tournaments/README.md) | Reproducible import tooling and manifests |
-| [tests](tests/README.md) | Backend, contract, import and infrastructure validation |
-| [docs](docs/stats-design.md) | Architecture, source evidence and cost projections |
+| [infra](infra/README.md) | CloudFormation and operator configuration |
+| [contracts](contracts/README.md) | Versioned observation schema, API and compatibility fixtures |
+| [imports/tournaments](imports/tournaments/README.md) | Repeatable, reviewed event conversion |
+| [tests](tests/README.md) | Backend, contract, import, budget and deployment validation |
+| [docs/deployment.md](docs/deployment.md) | Credentialed-machine deployment and pilot handoff |
 
-## Related repositories
+Read [the architecture](docs/stats-design.md), [source evidence](docs/stats-source-review.md), [cost comparison](docs/stats-costs.md) and [implementation status](docs/implementation-readiness.md). The default region is `us-west-2`. CI validates and packages only; AWS deployment is an explicit operator action. Keep credentials, raw logs, databases and generated private data out of Git.
 
-- [SGL](https://github.com/SGLifers/SGL): Windows collector, SQLite outbox, upload client and collection controls.
-- [SplitStatsWeb](https://github.com/SGLifers/SplitStatsWeb): frontend only, including the existing Super Sweats KOTH tournament page.
-- [SGL Discord Bot](https://github.com/SGLifers/SGL-Discord-Bot): proposed thin command adapter; this service owns canonical alias records.
-- [SplitgateHost](https://github.com/djcowchaser/SplitgateHost): the reviewed collection reference; access may be restricted.
-
-## Design and budget
-
-Read [the architecture](docs/stats-design.md), [source review](docs/stats-source-review.md), [cost projections](docs/stats-costs.md) and [implementation readiness notes](docs/implementation-readiness.md). The preferred AWS region is `us-west-2`, with on-demand DynamoDB and lightweight Lambda processing. The modeled service cost is $3–7/month, with a $10/month statistics planning allowance within the planned $30/month account-wide budget. Those figures are estimates, not hard spending caps.
-
-Historical contributions remain private for totals and repairs even after they leave the public latest-ten lists. Identified bot players are excluded from public player statistics and leaderboards. Tournament data is explicitly event-scoped. Missing statistics remain unknown rather than becoming zeros. The first collector uses game logs; scoreboard/memory metrics can arrive as later observations.
-
-SGL's Hosting tab will offer **Collect stats** when opening a lobby, enabled by default for each new lobby. That choice controls collection for the lobby session; actual match collection still requires verified game/log hosting evidence.
-
-Implementation starts by validating real sanitized Windows host logs and publishing a concrete versioned contract. Keep secrets, raw game logs, local databases, generated private data and deployment outputs out of Git. Deployments require an explicit target AWS account/profile and must preserve existing budget pauses; no workflow in this initial scaffold deploys automatically.
+This repository is initially hosted under `djcowchaser`, with transfer to SGLifers planned. AWS resource identities do not depend on that GitHub owner.

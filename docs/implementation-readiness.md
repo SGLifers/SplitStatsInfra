@@ -1,6 +1,6 @@
-# Implementation readiness
+# Implementation status
 
-The architecture is ready for implementation of the contracts, log parser, local outbox, authenticated intake, private persistence and materialized public read models. Historical alias backfill, bot-player exclusion and the Hosting collection workflow are confirmed. No product-policy questions remain open for the initial implementation; pilot/deployment inputs are listed below.
+The initial implementation includes versioned contracts, a log parser and SQLite outbox in SGL, authenticated intake, private persistence, precomputed public read models, alias administration, tournament conversion, dashboard integration and budget infrastructure. Local tests cover the synthetic pipeline; no AWS deployment has occurred. See [the operator handoff](deployment.md). Historical alias backfill, bot-player exclusion and the Hosting collection workflow are confirmed. No product-policy questions remain open for the initial implementation; pilot/deployment inputs are listed below.
 
 ## Confirmed scope
 
@@ -35,12 +35,12 @@ These values can be deployment/import configuration and need not block initial c
 
 The existing SGL-Discord-Bot README describes REST announcement endpoints, membership/host-role checks, reuse of SGL sessions and separate Lambda infrastructure; it does not document an existing slash-command interactions router. Inspect that implementation before adding the command adapter, preserving the announcement contract and single Discord application routing. Its current sharing-budget cutoff does not pause bot resources; account-wide alerts and the exact coordinated pause coverage must be verified at rollout.
 
-## Implementation sequence
+## Rollout sequence
 
-1. Finalize versioned observation/read contracts and synthetic fixtures, including stable match identity, provenance and distinct missing-value states.
-2. Implement the SGL parser/checkpoint/outbox and backend validation/idempotent intake against those contracts.
-3. Implement DynamoDB contributions, version-aware indexing and bounded public projections, with rare full affected-scope repair jobs.
-4. Add identity administration and approved tournament import, then integrate the SplitStatsWeb API client and views.
-5. Prepare infrastructure and budget-control changes, run isolated integration/pilot checks, and deploy through the explicit operator workflow.
+1. Review the local implementation and synthetic tests.
+2. Supply deployment configuration and approved initial identity mappings on the operator machine.
+3. Deploy disabled infrastructure while preserving budget pauses, then verify alarms, authorization and command routing.
+4. Pilot representative sanitized Windows logs and controlled retries/repairs before enabling community collection.
+5. Connect independently released clients and import approved tournament observations if desired.
 
 Keep releases independent. During the later GitHub organization transfer, update repository links, CI permissions and any GitHub OIDC subject restrictions. AWS resource names should use stable service/environment identifiers rather than the GitHub owner, so the transfer does not recreate data stores.

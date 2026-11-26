@@ -1,0 +1,23 @@
+# Version one API
+
+Public GET routes need no sign-in. POST intake and admin routes require a verified SGL bearer session and configured guild host/admin policy. Discord interactions require the original Ed25519 signature and the configured guild/admin role. No development bypass exists in the Lambda handlers.
+
+- `GET /health`: identity, supported observation schemas, enabled state.
+- `GET /v1/stats/metrics`: registered metric names, units and availability.
+- `GET /v1/stats/modes`: available mode/rules projection IDs.
+- `GET /v1/stats/leaderboards?mode=all&metric=medals.total`: rankings. A mode can be the ID returned by `/modes`; `scope` defaults to `community`. `limit` is 1–100; `cursor` is opaque, bound to filters/projection revision, and advances ranking rows only.
+- `GET /v1/stats/players?prefix=...`: bounded name-prefix search.
+- `GET /v1/stats/players/{id}`: sanitized profile, totals and coverage.
+- `GET /v1/stats/players/{id}/matches`: newest ten entries, without history parameters.
+- `GET /v1/stats/modes/{projection-id}/matches`: newest ten mode entries, without history parameters.
+- `GET /v1/stats/tournaments` and `/tournaments/{id}`: approved event metadata; use its explicit `scope` for event rankings.
+- `POST /v1/stats/observations`: schema-v1 body and `Idempotency-Key` equal to `observationId`; 202 receipt means durable receipt, not publication. Same ID/body returns the receipt; conflicting reuse returns 409. A collector ID is bound to its first authenticated host.
+- `GET /v1/stats/receipts/{id}`: authenticated submitting host only. Status is received/processing/published/needs_review/rejected.
+- `POST /v1/stats/admin/aliases`: admin-only action link/alias-add/alias-remove/resolve with discordId, gameName, optional effectiveFrom/effectiveTo and reason; Idempotency-Key is the durable admin request ID.
+- `POST /v1/stats/admin/import`: admin-only event-scoped observation intake with the same idempotency contract.
+- `GET /v1/stats/jobs/{id}`: admin-only job result.
+- `POST /v1/stats/discord/interactions`: guild-only signed `/stats` commands, with ephemeral job receipts.
+
+No arbitrary historical match-by-ID route or archive URLs are public. Enrichment must reuse the exact matchKey and participant IDs, increase sourceRevision for corrections, and never rewrite log rounds/medals. Cross-source contradictory metrics become unknown. Bot identities must be explicit; no name-based bot guessing occurs. Unverified log clock values can retain `sourceTimestampRaw` and null UTC timestamps; recent sorting then explicitly falls back to receipt time.
+
+Public projection responses contain `dataRevision` and `computedAt`. Rankings and profiles can briefly retain the previous snapshot while indexing; failed jobs remain recoverable through pending dispatch and operator diagnostics. API responses cache for 30 seconds. Public frontend configuration contains only the service URL, never bearer tokens or bot/AWS credentials.

@@ -6,9 +6,9 @@ These are projected incremental costs for the statistics service and dashboard, 
 
 ## Account budget plan
 
-Plan to raise the existing **account-wide budget to $30/month** for the statistics rollout. The deployment script and infrastructure template currently default to $10; the live AWS value has not been checked. The statistics service's $10 planning allowance is part of the $30 total, not an additional account budget. Existing services and other account charges share the remaining headroom; their actual costs must be checked before rollout.
+Plan to raise the existing **account-wide budget to $30/month** for the statistics rollout. The deployment script and infrastructure template now default to $30; the live AWS value has not been checked or changed. The statistics service's $10 planning allowance is part of the $30 total, not an additional account budget. Existing services and other account charges share the remaining headroom; their actual costs must be checked before rollout.
 
-Retain actual-cost alerts at 50%, 80% and 100%, which become $15, $24 and $30. The existing greater-than comparison triggers after AWS reports costs above those values. Preserve automatic pause at the final notification and explicit operator resume, extending the current sharing-only guard to the new statistics resources before launch. Notifications can lag and some costs continue after a pause, so $30 is not a guaranteed hard spending ceiling. See [the budget rollout plan](stats-design.md#account-budget-plan). No live budget or deployment default was changed by this planning update.
+Retain actual-cost alerts at 50%, 80% and 100%, which become $15, $24 and $30. The existing greater-than comparison triggers after AWS reports costs above those values. Preserve automatic pause at the final notification and explicit operator resume, extending the current sharing-only guard to the new statistics resources before launch. Notifications can lag and some costs continue after a pause, so $30 is not a guaranteed hard spending ceiling. See [the budget rollout plan](stats-design.md#account-budget-plan). Source defaults are now $30; no live budget was changed.
 
 ## Workload assumptions
 

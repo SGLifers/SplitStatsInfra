@@ -1,9 +1,11 @@
 # Tournament imports
 
-Implement reviewed, repeatable event imports here. SplitStatsWeb retains the frontend and its approved static tournament assets. Start with its October 4, 2026 Super Sweats KOTH dataset at commit `79a643f04acb35518a485a7c959c3b8c0a53d2f2`.
+`import_tournament.py` converts the reviewed assignment-wrapped `SplitStatsWeb/data.js` artifact into version-one observations. It parses JSON without executing JavaScript and does not upload anything. The reviewed October 4, 2026 Super Sweats KOTH artifact contains six matches, with scoreboard rows only for matches 1, 2, 3 and 5. Medal events and player aggregates are alternative representations, never added together.
 
-The reviewed generated artifact contains six matches, with scoreboard rows only for matches 1, 2, 3 and 5. Preserve missing values, curated winner/team overrides and video references. The original builder depends on a workbook outside the frontend checkout; do not assume a clean checkout can regenerate it.
+```sh
+python imports/tournaments/import_tournament.py --data /path/to/SplitStatsWeb/data.js --event-id super-sweats-koth-2026-10-04 --title "Super Sweats KOTH" --date 2026-10-04T00:00:00Z --output artifacts/tournament-observations.json
+```
 
-An import manifest should pin the source commit/hash, event ID, input formats, parser/import revision and reviewed name mappings. Parse the assignment-wrapped dataset as data rather than executing its JavaScript. Keep field-level log/CSV/curation provenance and treat medal events versus preaggregated medal rows as representations to reconcile, not additive inputs.
+Use `--aliases` for an explicitly reviewed exact name map, and increase `--revision` for corrected inputs. Stable event-local match identities and source hashes make reruns idempotent. Winner/team curation and videos remain event evidence; absent boards retain missing metrics. Approved outputs can later be submitted through the authenticated admin import route, separate from community totals. See [deployment instructions](../../docs/deployment.md).
 
-Use stable event-local match IDs and idempotency so rerunning an import does not add counts twice. Imported event totals remain separate from community totals unless an explicit deduplication policy enables a combined scope. Raw/private import data stays outside Git. Import code and manifests are not implemented yet.
+The original frontend archive and its dataset remain intact. The historical builder depends on a workbook outside that checkout; this converter does not require or reconstruct that workbook. Keep private generated import files out of Git.

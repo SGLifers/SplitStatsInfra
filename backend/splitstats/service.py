@@ -1,0 +1,888 @@
+"""Durable intake and idempotent indexing. Public reads never query match archives."""
+
+import json
+import base64
+import time
+import uuid
+from collections import Counter
+from datetime import datetime, timezone
+from .model import (
+    Problem,
+    canonical,
+    consolidate,
+    digest,
+    identifier,
+    label,
+    match_id,
+    name_key,
+    require,
+    timestamp,
+    validate,
+    METRICS,
+)
+
+
+class Service:
+    def __init__(self, store, guild, enqueue=lambda message: None, clock=time.time):
+        self.store, self.guild, self.enqueue, self.clock = (
+            store,
+            identifier(guild),
+            enqueue,
+            clock,
+        )
+        self.enabled = True
+        self.initial_paused = False
+
+    def now(self):
+        return datetime.fromtimestamp(self.clock(), timezone.utc).isoformat()
+
+    def paused(self):
+        return bool(
+            (self.store.get("CONTROL#BUDGET") or {"paused": self.initial_paused}).get(
+                "paused"
+            )
+        )
+
+    def available(self):
+        require(
+            self.enabled and not self.paused(),
+            "Statistics are disabled or paused.",
+            503,
+        )
+
+    def receive(self, value, actor, importer=False):
+        self.available()
+        validate(value)
+        require(
+            importer or value.get("scope", "community") == "community",
+            "Only admins may import tournaments.",
+            403,
+        )
+        oid = value["observationId"]
+        key = "RECEIPTS#" + self.guild
+        body = canonical(value)
+        sha = digest(body)
+        prior = self.store.get(key, oid)
+        if prior:
+            require(
+                prior["actor"] == actor and prior["hash"] == sha,
+                "Observation identity conflict.",
+                409,
+            )
+            if prior["status"] in ("received", "processing"):
+                self.store.put(
+                    "PENDING#" + self.guild, oid, {"kind": "observation", "id": oid}
+                )
+                self.enqueue({"kind": "observation", "id": oid})
+            return self.receipt(oid, actor)
+        collector = "COLLECTOR#" + self.guild + "#" + value["matchKey"]["collectorId"]
+        self.store.put(collector, "META", {"actor": actor}, absent=True)
+        require(
+            self.store.get(collector)["actor"] == actor,
+            "Collector belongs to another account.",
+            403,
+        )
+        path = "observations/" + self.guild + "/" + oid + "/" + sha + ".json"
+        self.store.archive(path, body)
+        self.store.put(
+            key,
+            oid,
+            {
+                "id": oid,
+                "actor": actor,
+                "hash": sha,
+                "path": path,
+                "status": "received",
+                "receivedAt": self.now(),
+            },
+            absent=True,
+        )
+        prior = self.store.get(key, oid)
+        require(
+            prior["actor"] == actor and prior["hash"] == sha,
+            "Observation identity conflict.",
+            409,
+        )
+        self.store.put("PENDING#" + self.guild, oid, {"kind": "observation", "id": oid})
+        self.enqueue({"kind": "observation", "id": oid})
+        return self.receipt(oid, actor)
+
+    def receipt(self, oid, actor):
+        r = self.store.get("RECEIPTS#" + self.guild, identifier(oid))
+        require(r and r["actor"] == actor, "Receipt not found.", 404)
+        return {
+            k: r[k]
+            for k in ("id", "status", "receivedAt", "processedAt", "reason")
+            if k in r
+        }
+
+    def process(self, message):
+        self.available()
+        with self.store.lock(self.guild):
+            self.available()
+            if message.get("kind") == "admin":
+                try:
+                    return self._admin(message["id"])
+                except Problem as error:
+                    if error.status not in (400, 404, 409):
+                        raise
+                    job = self.store.get("JOBS#" + self.guild, message["id"])
+                    require(job is not None, "Job missing.", 404)
+                    job.update(
+                        status="rejected", reason=str(error), processedAt=self.now()
+                    )
+                    self.store.put("JOBS#" + self.guild, message["id"], job)
+                    self.store.delete("PENDING#" + self.guild, message["id"])
+                    return job
+            oid = identifier(message.get("id"))
+            key = "RECEIPTS#" + self.guild
+            receipt = self.store.get(key, oid)
+            require(receipt is not None, "Receipt missing.", 404)
+            if receipt["status"] in ("published", "rejected", "needs_review"):
+                self.store.delete("PENDING#" + self.guild, oid)
+                return receipt
+            receipt["status"] = "processing"
+            self.store.put(key, oid, receipt)
+            value = json.loads(self.store.read_archive(receipt["path"]))
+            require(digest(value) == receipt["hash"], "Archive integrity failed.", 409)
+            validate(value)
+            mid = match_id(value)
+            pk = "MATCHOBS#" + self.guild + "#" + mid
+            self.store.put(pk, oid, value)
+            try:
+                match = consolidate([v for _, v in self.store.query(pk)])
+                if match is None:
+                    receipt["status"] = "received"
+                    receipt["reason"] = "Awaiting game-log observation."
+                else:
+                    self._index(mid, match, receipt["receivedAt"])
+                    receipt["status"] = (
+                        "published" if match["eligible"] else "needs_review"
+                    )
+                    receipt.pop("reason", None)
+            except Problem as error:
+                if error.status not in (400, 409):
+                    raise
+                self.store.delete(pk, oid)
+                receipt["status"] = "rejected"
+                receipt["reason"] = str(error)
+            receipt["processedAt"] = self.now()
+            self.store.put(key, oid, receipt)
+            if receipt["status"] != "received":
+                self.store.delete("PENDING#" + self.guild, oid)
+            return receipt
+
+    def reconcile(self):
+        if not self.enabled or self.paused():
+            return 0
+        count = 0
+        for _, message in self.store.query("PENDING#" + self.guild):
+            self.enqueue(message)
+            count += 1
+        return count
+
+    def _resolve(self, p, when, mid=None):
+        if p.get("isBot") is True:
+            return None
+        override = (
+            self.store.get("RESOLVE#" + self.guild + "#" + mid, p["id"])
+            if mid
+            else None
+        )
+        if override:
+            return override["playerId"]
+        if p.get("ambiguousName"):
+            return None
+        key = "ALIAS#" + self.guild + "#" + digest(name_key(p["displayName"]))
+        matches = [
+            v["playerId"]
+            for _, v in self.store.query(key)
+            if (not v.get("from") or v["from"] <= when)
+            and (not v.get("to") or when < v["to"])
+        ]
+        return matches[0] if len(set(matches)) == 1 else None
+
+    def _summary(self, mid, m, when):
+        return {
+            "id": mid,
+            "mode": m["mode"]["family"],
+            "rulesScope": m["mode"]["rulesScope"],
+            "map": m.get("map"),
+            "endedAt": timestamp(m.get("endedAt")),
+            "receivedAt": when,
+            "clockStatus": m["clockStatus"],
+            "completion": m["completion"],
+            "sources": m["sources"],
+            "sortTime": (
+                timestamp(m.get("endedAt"))
+                if m["clockStatus"] == "verified" and m.get("endedAt")
+                else when
+            ),
+            "scope": m.get("scope", "community"),
+        }
+
+    def _index(self, mid, m, received):
+        scope = m.get("scope", "community")
+        mode = m["mode"]["family"]
+        rules = m["mode"]["rulesScope"]
+        mode_scope = scope + "~" + mode + "~" + rules
+        old = self.store.get("MATCHES#" + self.guild, mid) or {}
+        summary = self._summary(mid, m, old.get("receivedAt", received))
+        when = (
+            timestamp(m.get("endedAt"))
+            if m["clockStatus"] == "verified" and m.get("endedAt")
+            else summary["receivedAt"]
+        )
+        participants = {}
+        for p in m["participants"]:
+            self.store.put(
+                "NAMES#" + self.guild + "#" + digest(name_key(p["displayName"])),
+                mid,
+                {"matchId": mid},
+            )
+            pid = self._resolve(p, when, mid)
+            if pid:
+                # Two same-account participants cannot silently double a match's totals.
+                if pid in participants:
+                    participants[pid] = None
+                else:
+                    participants[pid] = p
+        all_players = set(old.get("indexedPlayers", [])) | set(participants)
+        scopes = set(old.get("indexedScopes", [])) | {scope, mode_scope}
+        # Persist dirty ownership before changing contributions; retry repairs interrupted work.
+        self.store.put(
+            "MATCHES#" + self.guild,
+            mid,
+            {
+                "match": m,
+                "receivedAt": summary["receivedAt"],
+                "indexedPlayers": sorted(all_players),
+                "indexedScopes": sorted(scopes),
+            },
+        )
+        for scope_key in scopes:
+            dirty = self.store.get("DIRTY#" + self.guild, scope_key) or {"players": []}
+            self.store.put(
+                "DIRTY#" + self.guild,
+                scope_key,
+                {"players": sorted(set(dirty["players"]) | all_players)},
+            )
+        for pid in sorted(all_players):
+            p = participants.get(pid)
+            for s in sorted(scopes):
+                current = None
+                if p and m["eligible"] and s in (scope, mode_scope):
+                    metrics = {
+                        "matches": 1,
+                        **(
+                            {"medals.total": sum(p["medalCounts"].values())}
+                            if p["medalsKnown"]
+                            else {}
+                        ),
+                        **{k: v for k, v in p["metrics"].items() if v is not None},
+                    }
+                    if s == scope:
+                        metrics = {
+                            k: v
+                            for k, v in metrics.items()
+                            if not k.startswith(("objective.", "scoreboard."))
+                        }
+                    current = {
+                        **summary,
+                        "metrics": metrics,
+                        "medals": p["medalCounts"],
+                        "metricStatus": p["metricStatus"],
+                        "displayName": p["displayName"],
+                        "pair": (
+                            [
+                                p["metrics"]["combat.kills"],
+                                p["metrics"]["combat.deaths"],
+                            ]
+                            if all(
+                                p["metrics"].get(x) is not None
+                                for x in ("combat.kills", "combat.deaths")
+                            )
+                            else None
+                        ),
+                    }
+                self._contribute(pid, s, mid, current)
+        old_mode = old.get("modeScope")
+        if old_mode and old_mode != mode_scope:
+            self.store.delete("MODEMATCHES#" + self.guild + "#" + old_mode, mid)
+        if m["eligible"]:
+            # Bot participants stay private; do not expose their rows in recent summaries.
+            detail = [
+                {
+                    "displayName": p["displayName"],
+                    "metrics": p["metrics"],
+                    "metricStatus": p["metricStatus"],
+                    "medals": p["medalCounts"],
+                    "team": p.get("team"),
+                }
+                for p in m["participants"]
+                if p.get("isBot") is not True
+                and (p.get("isBot") is False or self._resolve(p, when, mid))
+            ]
+            self.store.put(
+                "MODEMATCHES#" + self.guild + "#" + mode_scope,
+                mid,
+                {**summary, "players": detail},
+            )
+        else:
+            self.store.delete("MODEMATCHES#" + self.guild + "#" + mode_scope, mid)
+        if not self.store.query("REBUILD#" + self.guild):
+            self._publish_dirty()
+        record = self.store.get("MATCHES#" + self.guild, mid)
+        record["modeScope"] = mode_scope
+        self.store.put("MATCHES#" + self.guild, mid, record)
+        if m.get("event"):
+            e = m["event"]
+            self.store.put("EVENTS#" + self.guild, e["id"], {**e, "scope": scope})
+        # Revisit enrichments that arrived first, without relying on queue order.
+        for oid, _ in self.store.query("MATCHOBS#" + self.guild + "#" + mid):
+            rec = self.store.get("RECEIPTS#" + self.guild, oid)
+            if (
+                rec["status"] == "received"
+                and rec.get("reason") == "Awaiting game-log observation."
+            ):
+                candidate = json.loads(self.store.read_archive(rec["path"]))
+                if match_id(candidate) == mid:
+                    rec["status"] = "published" if m["eligible"] else "needs_review"
+                    rec.pop("reason", None)
+                    self.store.put("RECEIPTS#" + self.guild, oid, rec)
+                    self.store.delete("PENDING#" + self.guild, oid)
+
+    def _publish_dirty(self):
+        for scope, dirty in self.store.query("DIRTY#" + self.guild):
+            self._publish(scope, dirty["players"])
+            self.store.delete("DIRTY#" + self.guild, scope)
+
+    def _contribute(self, pid, scope, mid, current):
+        cpk = "CONTRIB#" + self.guild + "#" + pid + "#" + scope
+        tpk = "TOTALS#" + self.guild + "#" + scope
+        prior = self.store.get(cpk, mid)
+        if prior == current:
+            return
+        total = self.store.get(tpk, pid) or {
+            "playerId": pid,
+            "totals": {},
+            "coverage": {},
+            "medals": {},
+            "pairKills": 0,
+            "pairDeaths": 0,
+            "pairMatches": 0,
+        }
+        for sign, row in [(-1, prior), (1, current)]:
+            if not row:
+                continue
+            for key, value in row["metrics"].items():
+                total["totals"][key] = total["totals"].get(key, 0) + sign * value
+                total["coverage"][key] = total["coverage"].get(key, 0) + sign
+            for key, value in row["medals"].items():
+                total["medals"][key] = total["medals"].get(key, 0) + sign * value
+            if row["pair"] is not None:
+                total["pairKills"] += sign * row["pair"][0]
+                total["pairDeaths"] += sign * row["pair"][1]
+                total["pairMatches"] += sign
+        total["computedAt"] = self.now()
+        self.store.transact(
+            [
+                ("put" if current else "delete", cpk, mid, current),
+                ("put", tpk, pid, total),
+            ]
+        )
+
+    def _publish(self, scope, players):
+        totals = []
+        for pid, t in self.store.query("TOTALS#" + self.guild + "#" + scope):
+            profile = self.store.get("PLAYERS#" + self.guild, pid)
+            if not profile:
+                continue
+            t = {**t, "displayName": profile["displayName"]}
+            if t["coverage"].get("matches", 0) > 0:
+                totals.append(t)
+        revision = digest(totals)[:20]
+        computed = self.now()
+        for pid in sorted(players):
+            t = next((x for x in totals if x["playerId"] == pid), None)
+            profile = self.store.get("PLAYERS#" + self.guild, pid)
+            if not profile:
+                continue
+            recent = sorted(
+                (
+                    v
+                    for _, v in self.store.query(
+                        "CONTRIB#" + self.guild + "#" + pid + "#" + scope
+                    )
+                ),
+                key=lambda v: (v["sortTime"], v["id"]),
+                reverse=True,
+            )[:10]
+            self.store.put(
+                "PUBLICPLAYER#" + self.guild + "#" + pid,
+                scope,
+                {
+                    "playerId": pid,
+                    "displayName": profile["displayName"],
+                    "totals": t or {"totals": {}, "coverage": {}},
+                    "recent": recent,
+                    "dataRevision": revision,
+                    "computedAt": computed,
+                },
+            )
+        boards = {}
+        for metric in METRICS:
+            rows = sorted(
+                (
+                    {
+                        "playerId": x["playerId"],
+                        "displayName": x["displayName"],
+                        "value": x["totals"].get(metric),
+                        "coveredMatches": x["coverage"].get(metric, 0),
+                        "eligibleMatches": x["coverage"].get("matches", 0),
+                    }
+                    for x in totals
+                    if x["coverage"].get(metric, 0) > 0
+                ),
+                key=lambda x: (-x["value"], x["playerId"]),
+            )
+            previous = None
+            rank = 0
+            for i, row in enumerate(rows):
+                if previous != row["value"]:
+                    rank = i + 1
+                row["rank"] = rank
+                previous = row["value"]
+            boards[metric] = rows
+        recent = sorted(
+            (v for _, v in self.store.query("MODEMATCHES#" + self.guild + "#" + scope)),
+            key=lambda v: (v["sortTime"], v["id"]),
+            reverse=True,
+        )[:10]
+        document = {
+            "scope": scope,
+            "leaderboards": boards,
+            "recent": recent,
+            "dataRevision": revision,
+            "computedAt": computed,
+        }
+        # Immutable complete-board snapshot; only its active pointer is public metadata.
+        path = "projections/" + self.guild + "/" + digest(document) + ".json"
+        self.store.archive(path, canonical(document))
+        self.store.put(
+            "PUBLICMODES#" + self.guild,
+            scope,
+            {
+                "scope": scope,
+                "path": path,
+                "dataRevision": revision,
+                "computedAt": computed,
+            },
+        )
+        self.store.put(
+            "PUBLICSEARCH#" + self.guild,
+            scope,
+            {
+                "players": [
+                    {"playerId": x["playerId"], "displayName": x["displayName"]}
+                    for x in totals
+                ]
+            },
+        )
+
+    def submit_admin(self, body, actor, request_id):
+        self.available()
+        identifier(request_id)
+        require(
+            isinstance(body, dict)
+            and set(body)
+            <= {
+                "action",
+                "discordId",
+                "gameName",
+                "effectiveFrom",
+                "effectiveTo",
+                "reason",
+                "displayName",
+                "matchId",
+                "participantId",
+            },
+            "Invalid admin request.",
+        )
+        require(
+            body.get("action") in ("link", "alias-add", "alias-remove", "resolve"),
+            "Unknown admin action.",
+        )
+        require(
+            isinstance(body.get("discordId"), str)
+            and body["discordId"].isdigit()
+            and 5 <= len(body["discordId"]) <= 24,
+            "Invalid Discord ID.",
+        )
+        if body["action"] == "resolve":
+            identifier(body.get("matchId"))
+            identifier(body.get("participantId"))
+        else:
+            name_key(body.get("gameName"))
+        label(body.get("reason", "Admin command"), 240)
+        if "displayName" in body:
+            label(body["displayName"])
+        for key in ("effectiveFrom", "effectiveTo"):
+            if body.get(key):
+                timestamp(body[key])
+        require(
+            not (body.get("effectiveFrom") and body.get("effectiveTo"))
+            or timestamp(body["effectiveFrom"]) < timestamp(body["effectiveTo"]),
+            "Invalid alias interval.",
+        )
+        job = {
+            "id": request_id,
+            "actor": actor,
+            "request": body,
+            "status": "received",
+            "createdAt": self.now(),
+        }
+        self.store.put("JOBS#" + self.guild, request_id, job, absent=True)
+        existing = self.store.get("JOBS#" + self.guild, request_id)
+        require(
+            existing["actor"] == actor and existing["request"] == body,
+            "Admin request identity conflict.",
+            409,
+        )
+        if existing["status"] in ("received", "processing"):
+            self.store.put(
+                "PENDING#" + self.guild, request_id, {"kind": "admin", "id": request_id}
+            )
+            self.enqueue({"kind": "admin", "id": request_id})
+        return {"jobId": request_id, "status": existing["status"]}
+
+    def _admin(self, jid):
+        pk = "JOBS#" + self.guild
+        job = self.store.get(pk, identifier(jid))
+        require(job is not None, "Job missing.", 404)
+        if job["status"] in ("published", "rejected"):
+            self.store.delete("PENDING#" + self.guild, jid)
+            return job
+        body = job["request"]
+        discord = body["discordId"]
+        pid = digest([self.guild, discord])[:32]
+        if body["action"] == "resolve":
+            record = self.store.get("MATCHES#" + self.guild, body["matchId"])
+            require(
+                record
+                and any(
+                    p["id"] == body["participantId"]
+                    for p in record["match"]["participants"]
+                ),
+                "Participant not found.",
+                404,
+            )
+            require(
+                self.store.get("PLAYERS#" + self.guild, pid),
+                "Link the Discord player first.",
+                404,
+            )
+            self.store.put("REBUILD#" + self.guild, jid, {"pending": True})
+            self.store.put(
+                "RESOLVE#" + self.guild + "#" + body["matchId"],
+                body["participantId"],
+                {"playerId": pid, "auditId": jid},
+            )
+            self._index(body["matchId"], record["match"], record["receivedAt"])
+            job["affectedMatches"] = 1
+        else:
+            name = name_key(body["gameName"])
+            apk = "ALIAS#" + self.guild + "#" + digest(name)
+            start = timestamp(body.get("effectiveFrom"))
+            end = timestamp(body.get("effectiveTo"))
+            if not job.get("aliasApplied"):
+                aliases = self.store.query(apk)
+                operations = []
+                if body["action"] == "alias-remove":
+                    owned = [
+                        (k, v)
+                        for k, v in aliases
+                        if v["playerId"] == pid
+                        and (not v.get("to") or v.get("retiredBy") == jid)
+                    ]
+                    require(owned, "No active alias found.", 404)
+                    for key, v in owned:
+                        require(
+                            not v.get("from") or v["from"] < (end or job["createdAt"]),
+                            "Alias cannot end before it starts.",
+                        )
+                        v["to"] = end or job["createdAt"]
+                        v["retiredBy"] = jid
+                        operations.extend(
+                            [
+                                ("put", apk, key, v),
+                                (
+                                    "put",
+                                    "PLAYERALIASES#" + self.guild + "#" + pid,
+                                    digest(name) + "#" + key,
+                                    v,
+                                ),
+                            ]
+                        )
+                else:
+                    for _, other in aliases:
+                        overlap = (
+                            end is None
+                            or other.get("from") is None
+                            or other["from"] < end
+                        ) and (
+                            other.get("to") is None
+                            or start is None
+                            or start < other["to"]
+                        )
+                        require(
+                            not overlap or other["playerId"] == pid,
+                            "Alias is already assigned in that interval.",
+                            409,
+                        )
+                    profile = self.store.get("PLAYERS#" + self.guild, pid) or {}
+                    operations.append(
+                        (
+                            "put",
+                            "PLAYERS#" + self.guild,
+                            pid,
+                            {
+                                "playerId": pid,
+                                "discordId": discord,
+                                "displayName": body.get(
+                                    "displayName",
+                                    profile.get("displayName", body["gameName"]),
+                                ),
+                            },
+                        )
+                    )
+                    alias = {
+                        "playerId": pid,
+                        "spelling": body["gameName"],
+                        "from": start,
+                        "to": end,
+                    }
+                    if not any(
+                        other["playerId"] == pid
+                        and other.get("from") == start
+                        and other.get("to") == end
+                        for _, other in aliases
+                    ):
+                        operations.extend(
+                            [
+                                ("put", apk, jid, alias),
+                                (
+                                    "put",
+                                    "PLAYERALIASES#" + self.guild + "#" + pid,
+                                    digest(name) + "#" + jid,
+                                    alias,
+                                ),
+                            ]
+                        )
+                job["aliasApplied"] = True
+                require(
+                    len(operations) <= 95,
+                    "Alias operation exceeds its bounded transaction; narrow the effective interval.",
+                )
+                operations.extend(
+                    [
+                        ("put", pk, jid, job),
+                        ("put", "REBUILD#" + self.guild, jid, {"pending": True}),
+                    ]
+                )
+                self.store.transact(operations)
+            self.store.put("REBUILD#" + self.guild, jid, {"pending": True})
+            affected = [
+                (mid, v)
+                for mid, v in self.store.query(
+                    "NAMES#" + self.guild + "#" + digest(name)
+                )
+                if mid > job.get("cursor", "")
+            ]
+            batch = affected[:8]
+            for mid, _ in batch:
+                record = self.store.get("MATCHES#" + self.guild, mid)
+                if record:
+                    self._index(mid, record["match"], record["receivedAt"])
+            job["affectedMatches"] = job.get("affectedMatches", 0) + len(batch)
+            if len(affected) > len(batch):
+                job["cursor"] = batch[-1][0]
+                job["status"] = "received"
+                self.store.put(pk, jid, job)
+                self.enqueue({"kind": "admin", "id": jid})
+                return job
+        self.store.delete("REBUILD#" + self.guild, jid)
+        if not self.store.query("REBUILD#" + self.guild):
+            self._publish_dirty()
+        self.store.put(
+            "AUDIT#" + self.guild,
+            jid,
+            {"actor": job["actor"], "request": body, "createdAt": job["createdAt"]},
+        )
+        job.update(status="published", processedAt=self.now())
+        self.store.put(pk, jid, job)
+        self.store.delete("PENDING#" + self.guild, jid)
+        return job
+
+    def public(self, path, query=None):
+        self.available()
+        q = query or {}
+        scope = q.get("scope", "community")
+        require(scope == "community" or re_match_scope(scope), "Invalid scope.")
+        if path == "metrics":
+            modes = self.store.query("PUBLICMODES#" + self.guild)
+            known = set()
+            for key, v in modes:
+                if key == scope or key.startswith(scope + "~"):
+                    doc = json.loads(self.store.read_archive(v["path"]))
+                    known.update(k for k, rows in doc["leaderboards"].items() if rows)
+            return {
+                "metrics": [
+                    {"key": k, "label": v[0], "unit": v[1], "available": k in known}
+                    for k, v in METRICS.items()
+                ]
+            }
+        if path == "modes":
+            return {
+                "modes": [
+                    {
+                        "id": key,
+                        "mode": key.split("~")[1],
+                        "rulesScope": key.split("~")[2],
+                    }
+                    for key, _ in self.store.query("PUBLICMODES#" + self.guild)
+                    if key.startswith(scope + "~")
+                ]
+            }
+        if path == "players":
+            prefix = q.get("prefix", "").strip().casefold()
+            require(len(prefix) <= 128, "Search too long.")
+            record = self.store.get("PUBLICSEARCH#" + self.guild, scope) or {
+                "players": []
+            }
+            return {
+                "players": [
+                    p
+                    for p in record["players"]
+                    if p["displayName"].casefold().startswith(prefix)
+                ][:100]
+            }
+        if path == "tournaments":
+            return {
+                "tournaments": [
+                    {"id": v["id"], "title": v["title"], "date": v.get("date")}
+                    for _, v in self.store.query("EVENTS#" + self.guild)
+                ]
+            }
+        parts = path.split("/")
+        if len(parts) in (2, 3) and parts[0] == "players":
+            identifier(parts[1])
+            p = self.store.get("PUBLICPLAYER#" + self.guild + "#" + parts[1], scope)
+            require(p, "Player not found.", 404)
+            if len(parts) == 3:
+                require(parts[2] == "matches", "Not found.", 404)
+                return {
+                    "matches": p["recent"][:10],
+                    "dataRevision": p["dataRevision"],
+                    "computedAt": p["computedAt"],
+                }
+            return {k: v for k, v in p.items() if k != "recent"}
+        if (
+            path == "leaderboards"
+            or len(parts) == 3
+            and parts[0] == "modes"
+            and parts[2] == "matches"
+        ):
+            mode = q.get("mode") if path == "leaderboards" else parts[1]
+            mode_scope = (
+                scope
+                if not mode or mode == "all"
+                else (
+                    mode
+                    if mode.startswith(scope + "~")
+                    else scope
+                    + "~"
+                    + identifier(mode)
+                    + "~"
+                    + identifier(q.get("rules", "unknown"))
+                )
+            )
+            ref = self.store.get("PUBLICMODES#" + self.guild, mode_scope)
+            require(ref, "No data for this scope.", 404)
+            doc = json.loads(self.store.read_archive(ref["path"]))
+            if path != "leaderboards":
+                return {
+                    "matches": doc["recent"][:10],
+                    "computedAt": doc["computedAt"],
+                    "dataRevision": doc["dataRevision"],
+                }
+            metric = q.get("metric", "medals.total")
+            require(metric in METRICS, "Unknown metric.")
+            require(
+                set(q) <= {"scope", "mode", "rules", "metric", "cursor", "limit"},
+                "Unsupported leaderboard filter.",
+            )
+            try:
+                limit = int(q.get("limit", "25"))
+                offset = 0
+                if q.get("cursor"):
+                    cursor = json.loads(
+                        base64.urlsafe_b64decode(
+                            q["cursor"] + "=" * (-len(q["cursor"]) % 4)
+                        )
+                    )
+                    require(
+                        cursor["scope"] == mode_scope and cursor["metric"] == metric,
+                        "Cursor belongs to different filters.",
+                    )
+                    require(
+                        cursor["revision"] == doc["dataRevision"],
+                        "Rankings changed; refresh to start again.",
+                        409,
+                    )
+                    offset = cursor["offset"]
+                    require(type(offset) is int, "Invalid cursor.")
+            except (ValueError, KeyError, TypeError):
+                raise Problem(400, "Invalid page.") from None
+            require(0 <= offset <= 100000 and 1 <= limit <= 100, "Invalid page.")
+            rows = doc["leaderboards"][metric]
+            return {
+                "rows": rows[offset : offset + limit],
+                "nextCursor": (
+                    base64.urlsafe_b64encode(
+                        canonical(
+                            {
+                                "offset": offset + limit,
+                                "scope": mode_scope,
+                                "metric": metric,
+                                "revision": doc["dataRevision"],
+                            }
+                        )
+                    )
+                    .decode()
+                    .rstrip("=")
+                    if offset + limit < len(rows)
+                    else None
+                ),
+                "available": bool(rows),
+                "metric": metric,
+                "computedAt": doc["computedAt"],
+                "dataRevision": doc["dataRevision"],
+            }
+        if len(parts) == 2 and parts[0] == "tournaments":
+            event = self.store.get("EVENTS#" + self.guild, identifier(parts[1]))
+            require(event, "Event not found.", 404)
+            return {
+                k: v
+                for k, v in event.items()
+                if k in ("id", "title", "date", "videos", "scope")
+            }
+        raise Problem(404, "Not found.")
+
+
+def re_match_scope(value):
+    import re
+
+    return isinstance(value, str) and re.fullmatch(
+        r"tournament#[a-zA-Z0-9_-]{1,80}", value
+    )

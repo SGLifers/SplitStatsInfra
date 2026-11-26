@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "observationId": "obs-1",
+  "matchKey": {
+    "collectorId": "collector",
+    "sourceGenerationId": "generation",
+    "matchStartOffset": 100
+  },
+  "source": "game_log",
+  "sourceRevision": 1,
+  "startedAt": "2026-11-26T12:01:00Z",
+  "endedAt": "2026-11-26T12:01:50Z",
+  "clockStatus": "verified",
+  "completion": "complete",
+  "sourceRole": "server",
+  "mode": {
+    "family": "domination",
+    "rulesScope": "unknown"
+  },
+  "map": "Abyss",
+  "participants": [
+    {
+      "id": "p1",
+      "displayName": "Alice",
+      "isBot": false
+    },
+    {
+      "id": "p2",
+      "displayName": "Robot",
+      "isBot": true
+    }
+  ],
+  "rounds": [
+    {
+      "ordinal": 1,
+      "outcome": "Experience.Outcome.Winner",
+      "winners": [
+        "Team_0"
+      ],
+      "scores": [
+        {
+          "label": "Team_0",
+          "kind": "team",
+          "value": 100
+        },
+        {
+          "label": "Team_1",
+          "kind": "team",
+          "value": 80
+        }
+      ]
+    }
+  ],
+  "medals": [
+    {
+      "position": 1,
+      "code": "MD_Defender",
+      "participantId": "p1"
+    }
+  ]
+}
