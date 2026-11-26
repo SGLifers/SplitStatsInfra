@@ -15,7 +15,7 @@ The initial implementation is locally tested and has **not been deployed to AWS*
 
 ## Agent handoff
 
-Read [the self-contained continuation notes](docs/agent-handoff.md) for the current delivery blocker, exact tested commits and recoverable Git bundles for SGL, SplitStatsWeb and SGL-Discord-Bot. Their implementations are preserved here while private staging repository creation is blocked by connector permissions.
+Read [the self-contained continuation notes](docs/agent-handoff.md) for the delivered private staging repositories, exact tested commits and recoverable Git bundles for SGL, SplitStatsWeb and SGL-Discord-Bot. SGL, SplitStatsWeb and SGL-Discord-Bot are now pushed to main in their private djcowchaser repositories; the bundles remain a recovery fallback.
 
 ## Local validation
 

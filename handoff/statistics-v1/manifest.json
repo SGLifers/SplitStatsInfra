@@ -4,10 +4,15 @@
     "upstream": "https://github.com/SGLifers/SGL.git",
     "requestedStaging": "https://github.com/djcowchaser/SGL.git",
     "bundle": "SGL.bundle",
-    "head": "a381cee31b97e68b8abe84ad695ac5222ffb216e",
+    "head": "6cda009480c446ae4b0d410cbe48b5ec730d5749",
     "prerequisite": "2ed34bd1524c29b2c314b8508d2d7e9622d51951",
     "bundleRef": "refs/heads/feat/statistics-v1",
-    "sha256": "125c17303969462c5776c1260b30cb61b0d7ae1a37d2c3ad5725b98605dee461"
+    "sha256": "d6b023810a0e9ad79c34764b485e6142ecf3df96061cd937285769150a891cba",
+    "deliveredStaging": "https://github.com/djcowchaser/SGL.git",
+    "deliveredBranch": "main",
+    "deliveryVerifiedOn": "2026-11-26",
+    "privateVerified": true,
+    "originalImplementation": "a381cee31b97e68b8abe84ad695ac5222ffb216e"
   },
   {
     "repository": "SplitStatsWeb",
@@ -17,7 +22,11 @@
     "head": "9cbb662e3455dff2bae53c7a35eca122ecabd66c",
     "prerequisite": "79a643f04acb35518a485a7c959c3b8c0a53d2f2",
     "bundleRef": "refs/heads/feat/statistics-v1",
-    "sha256": "4f2f398d06e5e9631c63066ab3ddfc8a1d9c7f151d2a8b503d6d7eaaf1cbf3ae"
+    "sha256": "4f2f398d06e5e9631c63066ab3ddfc8a1d9c7f151d2a8b503d6d7eaaf1cbf3ae",
+    "deliveredStaging": "https://github.com/djcowchaser/SplitStatsWeb.git",
+    "deliveredBranch": "main",
+    "deliveryVerifiedOn": "2026-11-26",
+    "privateVerified": true
   },
   {
     "repository": "SGL-Discord-Bot",
@@ -27,6 +36,10 @@
     "head": "cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc",
     "prerequisite": "7e9bea22c61669b573d27d4f4242c6b6374dde9a",
     "bundleRef": "refs/heads/feat/statistics-v1",
-    "sha256": "1a63bc9fccd9afeb05ad704ab38caff15538a690e0b4d62bf7ae3d1a603c247f"
+    "sha256": "1a63bc9fccd9afeb05ad704ab38caff15538a690e0b4d62bf7ae3d1a603c247f",
+    "deliveredStaging": "https://github.com/djcowchaser/SGL-Discord-Bot.git",
+    "deliveredBranch": "main",
+    "deliveryVerifiedOn": "2026-11-26",
+    "privateVerified": true
   }
 ]

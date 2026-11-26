@@ -1,6 +1,6 @@
 # Statistics implementation handoff
 
-Updated 2026-11-26. This document is self-contained; the next agent should not need the prior chat. Start here before continuing delivery. The private Git bundles linked below preserve implementations that have not reached their destination repositories.
+Updated 2026-11-26. This document is self-contained; the next agent should not need the prior chat. Start here before continuing delivery. All four private djcowchaser repositories are now pushed to main. The Git bundles linked below remain a verified fallback for recovery.
 
 ## Current task and authorization
 
@@ -8,22 +8,25 @@ The user requested implementation of log-first stat collection, cloud persistenc
 
 The user also explicitly requested these handoff notes for a new agent session. Do not restart implementation or assume the commits have been lost. Do not deploy AWS or request AWS credentials for this handoff: the user will deploy from a different machine later. Infrastructure code includes the budget changes, but no live AWS resources or budgets were changed. Future user instructions determine any later deployment authorization.
 
-## Delivery status and blocker
+## Delivery status — completed
 
-- `djcowchaser/SplitStatsInfra` exists, is private and is pushed to `main`. Backend implementation commit: `4eaafcbad69913309d4cdce2cb5ada16366005ee`; tournament manifest follow-up: `96a95c5541f04ce96c00d1c3bd07abec15824770`. This handoff is a subsequent documentation/recovery commit.
-- The implementations in the table below are committed locally on `feat/statistics-v1`, with clean working trees. They are also preserved in this repository's bundles, so an ephemeral workspace is not required for recovery.
-- Direct pushes to all three SGLifers repositories returned HTTP 403, `Permission to ... denied to djcowchaser`. Fork creation and SGL feature-branch creation also returned 403, `Resource not accessible by integration`.
-- Creating the requested private repositories with `gh repo create ... --private` failed with GraphQL `Resource not accessible by integration`. REST `POST /user/repos` for `SGL` also failed with HTTP 403. No new staging repository was created by this session.
-- GitHub reports the user's account has admin/push access, but the connected app lists only the `djcowchaser` installation. The environment's push diagnostic could not verify connector access and returned no organization recovery URL. Do not conclude that account-level write permission proves the integration can create/push organization repositories.
-- To finish delivery, the connector must gain repository-creation access, or the user can create the three empty private repositories through GitHub and let the agent push to them. The existing private SplitStatsInfra repository accepts pushes with the current connection.
+On 2026-11-26 the user created the three empty private staging repositories. Their privacy and empty refs were verified, and all three tested implementation commits were pushed to `main` without force. Remote commit IDs and private visibility were verified after the push. The delivery blocker is resolved for the requested private copies.
 
-| Source repository | Requested private staging destination | Tested implementation commit |
+| Original source | Delivered private staging repository (`main`) | Tested implementation commit |
 | --- | --- | --- |
-| `SGLifers/SGL` | `djcowchaser/SGL` | `a381cee31b97e68b8abe84ad695ac5222ffb216e` |
-| `SGLifers/SplitStatsWeb` | `djcowchaser/SplitStatsWeb` | `9cbb662e3455dff2bae53c7a35eca122ecabd66c` |
-| `SGLifers/SGL-Discord-Bot` | `djcowchaser/SGL-Discord-Bot` | `cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc` |
+| `SGLifers/SGL` | [djcowchaser/SGL](https://github.com/djcowchaser/SGL) | `6cda009480c446ae4b0d410cbe48b5ec730d5749` |
+| `SGLifers/SplitStatsWeb` | [djcowchaser/SplitStatsWeb](https://github.com/djcowchaser/SplitStatsWeb) | `9cbb662e3455dff2bae53c7a35eca122ecabd66c` |
+| `SGLifers/SGL-Discord-Bot` | [djcowchaser/SGL-Discord-Bot](https://github.com/djcowchaser/SGL-Discord-Bot) | `cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc` |
 
-Verify new destinations are private before pushing. Preserve source history and original upstream remotes; add a separate `staging` remote. Push the tested implementation to the staging repository's `main`, without force. Inspect unexpected existing content rather than overwriting it. Creating PRs or merging into SGLifers is not the current delivery task; the user plans that later.
+`djcowchaser/SplitStatsInfra` is also private and pushed to main. Its backend implementation is `4eaafcbad69913309d4cdce2cb5ada16366005ee`, tournament manifest follow-up is `96a95c5541f04ce96c00d1c3bd07abec15824770`, and initial recovery/handoff is `e5e3f60fce8a31b23f8cf24275e3db9e45fbd6de`. Later commits update this delivery record. SGL includes a follow-up to original implementation `a381cee31b97e68b8abe84ad695ac5222ffb216e`: Windows CI passed all 27 collector assertions but found a test-fixture cleanup lock; `6cda009` clears SQLite pools before deleting the isolated fixture. These repositories retain the original upstream history. The surviving workspace checkouts keep their original SGLifers `origin` and add the private copy as `staging`; local implementation branches remain `feat/statistics-v1`.
+
+The user's next step is to move the changes to the actual SGLifers repositories later. Do not create PRs, merge into SGLifers, transfer repositories or deploy AWS without subsequent task instructions. New sessions can clone the private repositories directly; rebuilding from the bundles is optional.
+
+Historical access issue: SGLifers pushes, fork creation and branch creation returned HTTP 403. Both GraphQL and REST private-repository creation were also rejected by the integration. The user resolved the immediate delivery task by creating the private staging repositories manually; the integration can push to them. This does not establish that organization write or repository-creation access has been fixed. Keep this distinction when attempting future transfers/PRs.
+
+## When the user later moves the changes upstream
+
+The SGLifers repositories already exist, so moving this work normally means fetching the staging history into a clone of the matching upstream and reviewing/merging the implementation commits. Do not assume GitHub repository transfer can replace an existing destination. For SGL, include both the original implementation and its fixture-cleanup follow-up; the other two repositories each have one implementation commit. Compare the current upstream main to the manifest prerequisite and resolve any intervening changes in an isolated branch. Preserve history, avoid force-pushing main, and use whatever merge/PR workflow the future user explicitly requests. Update repository links and integration settings only as part of that later authorized work.
 
 ## Recover the exact commits on another machine
 
@@ -31,7 +34,9 @@ Verify new destinations are private before pushing. Preserve source history and 
 
 If the existing `/workspace/SGL`, `/workspace/SplitStatsWeb` and `/workspace/SGL-Discord-Bot` checkouts survive, inspect their `git status`, `git log` and remotes first. Their local `feat/statistics-v1` branches already hold the commits above. Do not discard any newer user work.
 
-For a fresh machine, clone this private repository and each matching public upstream, then fetch the bundle. Example for SGL, replacing the bundle path with the actual clone location:
+For a fresh machine, normally clone `https://github.com/djcowchaser/SGL.git`, `https://github.com/djcowchaser/SplitStatsWeb.git`, `https://github.com/djcowchaser/SGL-Discord-Bot.git` and this repository, then use their main branches. Inspect existing work before switching or updating branches.
+
+For fallback recovery from a bundle, clone this private backend repository and each matching public upstream, then fetch the bundle. Example for SGL, replacing the bundle path with the actual clone location:
 
 ```sh
 git clone https://github.com/SGLifers/SGL.git SGL
@@ -44,15 +49,7 @@ git rev-parse HEAD
 
 Repeat using each repository and its matching `.bundle`. Verify `HEAD` against the table/manifest. Clone full history, or fetch the manifest's prerequisite if using a shallow checkout. Check the bundle's SHA-256 against the manifest and run `git bundle verify` in the matching clone before importing.
 
-After the user has made the private destination available and access is verified:
-
-```sh
-gh api repos/djcowchaser/SGL --jq '{full_name,private,permissions}'
-git remote add staging https://github.com/djcowchaser/SGL.git
-git push staging HEAD:main
-```
-
-Use equivalent commands for the other two repositories. If `staging` already exists, inspect its URL first. Verify remote `main` matches the expected commit and that the repository is private after pushing. Report the three actual repository links and any remaining blockers. No secret values are stored in the bundles.
+The private staging pushes are already complete; do not repeat creation or initial push as a new task. Before further work, inspect current remote heads in case the user has since advanced them. The bundle checksums describe the delivered snapshots, including the Windows fixture-cleanup follow-up, and must be updated if a bundled snapshot is replaced.
 
 ## Implemented behavior and agreed product decisions
 
@@ -111,6 +108,12 @@ cfn-lint -r us-west-2 -t infra/template.yaml
 ```
 
 On the original workspace, tools were installed under `/workspace/scratch/dotnet/dotnet`, `/workspace/scratch/stats-venv/bin/python` and `/workspace/scratch/pwsh/pwsh`. These paths may not survive a new environment; use available tools or install documented dependencies. Do not assume workspace artifacts or chat attachments are durable; use the committed bundles instead.
+
+## Staging CI and hosting
+
+The new private copies retain the existing workflows. Dashboard validation, Discord service validation, SGL sharing validation and the Linux statistics collector workflow passed after the initial staging push. The Windows build is being rechecked after the SQLite fixture-cleanup follow-up; inspect [the current Windows run](https://github.com/djcowchaser/SGL/actions/runs/45895069578) before treating it as passed.
+
+The setup-guide Pages workflow failed because the new SGL repository has no configured Pages site (HTTP 404). SplitStatsWeb's Pages workflow passed its frontend checks/build, then failed when attempting to create a site with the integration (HTTP 403). These are staging hosting configuration issues. Neither failure is an AWS deployment or proof of a code/test failure. Do not enable public Pages hosting for the private copies merely to clear these checks; the user requested staging code and will move it later. Existing SGLifers hosting was not changed.
 
 ## Later rollout work, separate from staging delivery
 

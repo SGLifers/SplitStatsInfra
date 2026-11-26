@@ -1,6 +1,6 @@
 # Working in SplitStatsInfra
 
-For continuation of the cross-repository statistics implementation, read [docs/agent-handoff.md](docs/agent-handoff.md) first. It records current delivery authorization, access blockers, tested commits, recoverable Git bundles and the separate operator rollout.
+For continuation of the cross-repository statistics implementation, read [docs/agent-handoff.md](docs/agent-handoff.md) first. It records current delivery authorization, completed private staging pushes, tested commits, recoverable Git bundles and the separate operator rollout.
 
 This repository owns backend code, contracts, tournament import tooling and AWS infrastructure. SGL owns the Windows collector; SplitStatsWeb owns the frontend; SGL-Discord-Bot owns its thin command adapter. Keep credentials, private logs, runtime databases and generated deployment outputs out of Git.
 
