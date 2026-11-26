@@ -1,0 +1,40 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+*.pfx
+
+# Private collector/import data and build/deployment artifacts
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+private-data/
+output/
+outputs/
+artifacts/
+dist/
+build/
+.aws-sam/
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
