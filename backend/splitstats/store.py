@@ -162,11 +162,17 @@ class AwsStore:
     def query_page(self, pk, after="", limit=50):
         from boto3.dynamodb.conditions import Key
 
-        args = {"KeyConditionExpression": Key("pk").eq(pk), "ConsistentRead": True, "Limit": limit}
+        args = {
+            "KeyConditionExpression": Key("pk").eq(pk),
+            "ConsistentRead": True,
+            "Limit": limit,
+        }
         if after:
             args["ExclusiveStartKey"] = {"pk": pk, "sk": after}
         result = self.table.query(**args)
-        return [(x["sk"], json.loads(x["data"])) for x in result.get("Items", [])], result.get("LastEvaluatedKey", {}).get("sk")
+        return [
+            (x["sk"], json.loads(x["data"])) for x in result.get("Items", [])
+        ], result.get("LastEvaluatedKey", {}).get("sk")
 
     @contextmanager
     def lock(self, guild):

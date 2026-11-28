@@ -48,19 +48,40 @@ class Api:
                 self.auth.authenticate(authorization, admin=True)
                 query = event.get("queryStringParameters") or {}
                 if path == "/v1/stats/admin/me":
-                    return reply(200, self.auth.http(self.auth.identity + "/me", authorization))
+                    return reply(
+                        200, self.auth.http(self.auth.identity + "/me", authorization)
+                    )
                 if path == "/v1/stats/admin/names":
                     from .admin import review
 
-                    require(set(query) <= {"after", "includeLinked"}, "Invalid review filters.")
-                    return reply(200, review(self.service, query.get("after", ""), query.get("includeLinked") == "1"))
+                    require(
+                        set(query) <= {"after", "includeLinked"},
+                        "Invalid review filters.",
+                    )
+                    return reply(
+                        200,
+                        review(
+                            self.service,
+                            query.get("after", ""),
+                            query.get("includeLinked") == "1",
+                        ),
+                    )
                 if path == "/v1/stats/admin/members":
-                    require(set(query) <= {"after", "search"}, "Invalid directory filters.")
-                    return reply(200, self.auth.members(query.get("after", ""), query.get("search", "")))
+                    require(
+                        set(query) <= {"after", "search"}, "Invalid directory filters."
+                    )
+                    return reply(
+                        200,
+                        self.auth.members(
+                            query.get("after", ""), query.get("search", "")
+                        ),
+                    )
                 if path.startswith("/v1/stats/admin/batches/"):
                     from .admin import batch_status
 
-                    return reply(200, batch_status(self.service, path.rsplit("/", 1)[-1]))
+                    return reply(
+                        200, batch_status(self.service, path.rsplit("/", 1)[-1])
+                    )
                 raise Problem(404, "Not found.")
             if method == "GET" and path.startswith("/v1/stats/receipts/"):
                 actor = self.auth.authenticate(headers.get("authorization", ""))
@@ -101,13 +122,20 @@ class Api:
             if method == "POST" and path == "/v1/stats/discord/interactions":
                 return self.interaction(raw, headers)
             if method == "POST" and path.startswith("/v1/stats/admin/auth/"):
+                require(
+                    headers.get("content-type", "").split(";")[0] == "application/json",
+                    "Use application/json.",
+                    415,
+                )
                 body = json.loads(raw)
                 if path == "/v1/stats/admin/auth/start":
                     return reply(200, self.auth.start_login(body))
                 if path == "/v1/stats/admin/auth/poll":
                     return reply(200, self.auth.poll_login(body))
                 if path == "/v1/stats/admin/auth/logout":
-                    return reply(200, self.auth.logout(headers.get("authorization", "")))
+                    return reply(
+                        200, self.auth.logout(headers.get("authorization", ""))
+                    )
                 raise Problem(404, "Not found.")
             require(
                 method == "POST"
@@ -136,7 +164,13 @@ class Api:
 
                 links = prepare_links(body, self.auth)
                 preview = body.get("dryRun", False)
-                result = bulk(self.service, links, actor, headers.get("idempotency-key", ""), preview)
+                result = bulk(
+                    self.service,
+                    links,
+                    actor,
+                    headers.get("idempotency-key", ""),
+                    preview,
+                )
                 return reply(200 if preview else 202, result)
             if path.endswith(("/observations", "/import")):
                 require(
@@ -253,7 +287,9 @@ class Api:
             if user:
                 from .http import Authorizer
 
-                body["displayName"] = Authorizer.member_summary({**resolved.get("members", {}).get(target, {}), "user": user})["displayName"]
+                body["displayName"] = Authorizer.member_summary(
+                    {**resolved.get("members", {}).get(target, {}), "user": user}
+                )["displayName"]
             if command["name"] == "resolve":
                 body.pop("gameName", None)
                 body["matchId"] = args.get("match")

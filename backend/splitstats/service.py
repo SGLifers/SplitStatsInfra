@@ -241,7 +241,17 @@ class Service:
             observed_key = name_key(p["displayName"])
             previous = self.store.get("OBSERVEDNAMES#" + self.guild, observed_key)
             if not previous or previous["lastSeen"] <= when:
-                self.store.put("OBSERVEDNAMES#" + self.guild, observed_key, {"gameName": p["displayName"], "lastSeen": when, "matchId": mid, "isBot": p.get("isBot"), "ambiguous": bool(p.get("ambiguousName"))})
+                self.store.put(
+                    "OBSERVEDNAMES#" + self.guild,
+                    observed_key,
+                    {
+                        "gameName": p["displayName"],
+                        "lastSeen": when,
+                        "matchId": mid,
+                        "isBot": p.get("isBot"),
+                        "ambiguous": bool(p.get("ambiguousName")),
+                    },
+                )
             self.store.put(
                 "NAMES#" + self.guild + "#" + digest(name_key(p["displayName"])),
                 mid,
@@ -601,12 +611,29 @@ class Service:
             names = {name_key(v) for v in alias_names(body["gameName"])}
             if not job.get("aliasApplied"):
                 operations = alias_operations(self, body, pid, jid, job["createdAt"])
-                require(len(operations) <= 95, "Alias operation exceeds its bounded transaction; narrow the effective interval.")
+                require(
+                    len(operations) <= 95,
+                    "Alias operation exceeds its bounded transaction; narrow the effective interval.",
+                )
                 job["aliasApplied"] = True
-                operations.extend([("put", pk, jid, job), ("put", "REBUILD#" + self.guild, jid, {"pending": True})])
+                operations.extend(
+                    [
+                        ("put", pk, jid, job),
+                        ("put", "REBUILD#" + self.guild, jid, {"pending": True}),
+                    ]
+                )
                 self.store.transact(operations)
             self.store.put("REBUILD#" + self.guild, jid, {"pending": True})
-            affected = sorted({mid: v for name in names for mid, v in self.store.query("NAMES#" + self.guild + "#" + digest(name)) if mid > job.get("cursor", "")}.items())
+            affected = sorted(
+                {
+                    mid: v
+                    for name in names
+                    for mid, v in self.store.query(
+                        "NAMES#" + self.guild + "#" + digest(name)
+                    )
+                    if mid > job.get("cursor", "")
+                }.items()
+            )
             batch = affected[:8]
             for mid, _ in batch:
                 record = self.store.get("MATCHES#" + self.guild, mid)

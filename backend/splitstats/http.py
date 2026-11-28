@@ -58,11 +58,17 @@ class Authorizer:
             with urllib.request.build_opener(NoRedirect).open(
                 request, timeout=5
             ) as response:
-                maximum = 512 * 1024 if "/members?" in url or "/members/search?" in url else 65536
+                maximum = (
+                    512 * 1024
+                    if "/members?" in url or "/members/search?" in url
+                    else 65536
+                )
                 raw = response.read(maximum + 1)
                 require(len(raw) <= maximum, "Identity response too large.", 503)
                 result = json.loads(raw)
-                require(isinstance(result, (dict, list)), "Invalid identity response.", 503)
+                require(
+                    isinstance(result, (dict, list)), "Invalid identity response.", 503
+                )
                 return result
         except urllib.error.HTTPError as error:
             raise Problem(
@@ -106,54 +112,113 @@ class Authorizer:
         )
         return discord
 
-
     @staticmethod
     def member_summary(member):
         user = member.get("user", {})
         display = "Discord member"
-        for candidate in (member.get("nick"), user.get("global_name"), user.get("username")):
+        for candidate in (
+            member.get("nick"),
+            user.get("global_name"),
+            user.get("username"),
+        ):
             try:
                 display = label(candidate)
                 break
             except Problem:
                 continue
-        return {"id": user["id"], "username": user.get("username", ""), "displayName": display}
+        return {
+            "id": user["id"],
+            "username": user.get("username", ""),
+            "displayName": display,
+        }
 
     def members(self, after="", search=""):
-        require(not after or after.isdigit() and len(after) <= 24, "Invalid member cursor.")
-        require(isinstance(search, str) and len(search) <= 100, "Invalid member search.")
+        require(
+            not after or after.isdigit() and len(after) <= 24, "Invalid member cursor."
+        )
+        require(
+            isinstance(search, str) and len(search) <= 100, "Invalid member search."
+        )
         if search:
-            path = "/members/search?" + urllib.parse.urlencode({"query": search, "limit": 50})
+            path = "/members/search?" + urllib.parse.urlencode(
+                {"query": search, "limit": 50}
+            )
         else:
-            path = "/members?" + urllib.parse.urlencode({"limit": 50, **({"after": after} if after else {})})
-        values = self.http("https://discord.com/api/v10/guilds/" + self.guild + path, "Bot " + self.token())
+            path = "/members?" + urllib.parse.urlencode(
+                {"limit": 50, **({"after": after} if after else {})}
+            )
+        values = self.http(
+            "https://discord.com/api/v10/guilds/" + self.guild + path,
+            "Bot " + self.token(),
+        )
         require(isinstance(values, list), "Discord member directory unavailable.", 503)
-        rows = [self.member_summary(m) for m in values if not m.get("user", {}).get("bot") and not m.get("pending")]
-        return {"members": rows, "nextCursor": values[-1]["user"]["id"] if len(values) == 50 and not search else None}
+        rows = [
+            self.member_summary(m)
+            for m in values
+            if not m.get("user", {}).get("bot") and not m.get("pending")
+        ]
+        return {
+            "members": rows,
+            "nextCursor": (
+                values[-1]["user"]["id"] if len(values) == 50 and not search else None
+            ),
+        }
 
     def _post_identity(self, path, body, authorization=None):
-        request = urllib.request.Request(self.identity + path, data=json.dumps(body).encode(), method="POST", headers={"Content-Type": "application/json", "User-Agent": "SplitStatsInfra/1.0", **({"Authorization": authorization} if authorization else {})})
+        request = urllib.request.Request(
+            self.identity + path,
+            data=json.dumps(body).encode(),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "SplitStatsInfra/1.0",
+                **({"Authorization": authorization} if authorization else {}),
+            },
+        )
         try:
-            with urllib.request.build_opener(NoRedirect).open(request, timeout=5) as response:
+            with urllib.request.build_opener(NoRedirect).open(
+                request, timeout=5
+            ) as response:
                 raw = response.read(65537)
                 require(len(raw) <= 65536, "Identity response too large.", 503)
                 return json.loads(raw)
         except urllib.error.HTTPError as error:
-            raise Problem(error.code if error.code in (400, 401, 403, 429) else 503, "Discord sign-in could not be completed. Start sign-in again.") from None
+            raise Problem(
+                error.code if error.code in (400, 401, 403, 429) else 503,
+                "Discord sign-in could not be completed. Start sign-in again.",
+            ) from None
         except (OSError, ValueError):
             raise Problem(503, "Discord sign-in unavailable.") from None
 
     def start_login(self, body):
-        require(isinstance(body, dict) and set(body) == {"challenge"} and isinstance(body["challenge"], str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", body["challenge"]), "Invalid sign-in challenge.")
+        require(
+            isinstance(body, dict)
+            and set(body) == {"challenge"}
+            and isinstance(body["challenge"], str)
+            and re.fullmatch(r"[A-Za-z0-9_-]{43}", body["challenge"]),
+            "Invalid sign-in challenge.",
+        )
         return self._post_identity("/auth/start", body)
 
     def poll_login(self, body):
-        require(isinstance(body, dict) and set(body) == {"requestId", "verifier"} and all(isinstance(body[k], str) for k in body) and re.fullmatch(r"[A-Za-z0-9_-]{43}", body["requestId"]) and re.fullmatch(r"[A-Za-z0-9_-]{43,128}", body["verifier"]), "Invalid sign-in request.")
+        require(
+            isinstance(body, dict)
+            and set(body) == {"requestId", "verifier"}
+            and all(isinstance(body[k], str) for k in body)
+            and re.fullmatch(r"[A-Za-z0-9_-]{43}", body["requestId"])
+            and re.fullmatch(r"[A-Za-z0-9_-]{43,128}", body["verifier"]),
+            "Invalid sign-in request.",
+        )
         result = self._post_identity("/auth/poll", body)
         if result.get("status") == "ready":
             self.authenticate("Bearer " + result["token"], admin=True)
         return result
 
     def logout(self, authorization):
-        require(isinstance(authorization, str) and re.fullmatch(r"Bearer [A-Za-z0-9_-]{32,512}", authorization), "Sign in with Discord.", 401)
+        require(
+            isinstance(authorization, str)
+            and re.fullmatch(r"Bearer [A-Za-z0-9_-]{32,512}", authorization),
+            "Sign in with Discord.",
+            401,
+        )
         return self._post_identity("/auth/logout", {}, authorization)
