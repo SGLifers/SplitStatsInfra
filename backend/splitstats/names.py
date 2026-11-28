@@ -1,0 +1,61 @@
+"""Friendly map labels and conservative classification from explicit log facts."""
+
+import re
+
+EXPERIENCES = {
+    "KOTH": "koth",
+    "Domination": "domination",
+    "Takedown": "takedown",
+    "Firecracker": "firecracker",
+    "GunGame": "gungame",
+    "Hotzone": "hotzone",
+    "TeabagConfirmed": "teabag_confirmed",
+    "Splitball": "splitball",
+    "Deathmatch": "deathmatch",
+}
+MODE_LABELS = {
+    "koth": "King of the Hill",
+    "domination": "Domination",
+    "takedown": "Takedown",
+    "firecracker": "Firecracker",
+    "gungame": "Gun Game",
+    "hotzone": "Hotzone",
+    "teabag_confirmed": "Teabag Confirmed",
+    "splitball": "Splitball",
+    "deathmatch": "Deathmatch (variant unknown)",
+    "unknown": "Unknown mode",
+}
+
+
+def map_label(value):
+    if not value or not value.startswith("/"):
+        return value  # Already supplied display names, including custom maps.
+    name = value.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+    name = re.sub(r"^UEDPIE_\d+_", "", name).split(".", 1)[0]
+    name = re.sub(r"^(?:MAP_|Map_)", "", name)
+    name = re.sub(r"_Main$", "", name)
+    name = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    name = re.sub(r"(?<=[A-Za-z])(?=\d)", " ", name)
+    name = re.sub(r"\bV (\d)", r"V\1", name)
+    return name.replace("_", " ").strip() or value
+
+
+def log_family(value):
+    families = {
+        EXPERIENCES[name]
+        for name in value.get("modeEvidence", [])
+        if name in EXPERIENCES
+    }
+    # Generic Deathmatch implements several modes. Takedown has an explicit
+    # outcome namespace and objective medal, including in older observations.
+    if any(
+        r.get("reason", "").startswith("Experience.OutcomeReason.Takedown.")
+        for r in value.get("rounds", [])
+    ) or any(m["code"] == "MD_Takedown_TeamWipe" for m in value.get("medals", [])):
+        families.add("takedown")
+    declared = value["mode"]["family"]
+    if declared != "unknown":
+        families.add(declared)
+    if len(families) > 1:
+        families.discard("deathmatch")
+    return next(iter(families)) if len(families) == 1 else "unknown"

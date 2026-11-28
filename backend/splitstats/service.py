@@ -23,6 +23,7 @@ from .model import (
 
 
 from .identity import alias_names, alias_operations
+from .names import map_label, MODE_LABELS
 
 
 class Service:
@@ -209,8 +210,9 @@ class Service:
         return {
             "id": mid,
             "mode": m["mode"]["family"],
+            "modeLabel": MODE_LABELS.get(m["mode"]["family"], m["mode"]["family"]),
             "rulesScope": m["mode"]["rulesScope"],
-            "map": m.get("map"),
+            "map": map_label(m.get("map")),
             "endedAt": timestamp(m.get("endedAt")),
             "receivedAt": when,
             "clockStatus": m["clockStatus"],
@@ -494,6 +496,7 @@ class Service:
                 "path": path,
                 "dataRevision": revision,
                 "computedAt": computed,
+                "hasMatches": bool(recent or any(boards.values())),
             },
         )
         self.store.put(
@@ -683,10 +686,13 @@ class Service:
                     {
                         "id": key,
                         "mode": key.split("~")[1],
+                        "modeLabel": MODE_LABELS.get(
+                            key.split("~")[1], key.split("~")[1]
+                        ),
                         "rulesScope": key.split("~")[2],
                     }
-                    for key, _ in self.store.query("PUBLICMODES#" + self.guild)
-                    if key.startswith(scope + "~")
+                    for key, metadata in self.store.query("PUBLICMODES#" + self.guild)
+                    if key.startswith(scope + "~") and metadata.get("hasMatches", True)
                 ]
             }
         if path == "players":

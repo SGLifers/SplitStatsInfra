@@ -7,6 +7,7 @@ import re
 import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
+from .names import log_family
 
 MAX_BODY = 256 * 1024
 ID = re.compile(r"^[a-zA-Z0-9_-]{1,96}$")
@@ -100,6 +101,7 @@ def validate(value):
         "completion",
         "sourceRole",
         "mode",
+        "modeEvidence",
         "map",
         "participants",
         "rounds",
@@ -157,6 +159,16 @@ def validate(value):
     )
     identifier(mode["family"])
     identifier(mode["rulesScope"])
+    if "modeEvidence" in value:
+        evidence = value["modeEvidence"]
+        require(
+            value["source"] == "game_log"
+            and isinstance(evidence, list)
+            and len(evidence) <= 64,
+            "Invalid mode evidence.",
+        )
+        for name in evidence:
+            identifier(name)
     if value.get("map") is not None:
         label(value["map"], 256)
     if "authorityLost" in value:
@@ -344,9 +356,15 @@ def consolidate(observations):
         409,
     )
     for field in ("family", "rulesScope"):
-        known = {
-            v["mode"][field] for v in sources.values() if v["mode"][field] != "unknown"
+        values = {
+            (
+                log_family(v)
+                if field == "family" and v["source"] == "game_log"
+                else v["mode"][field]
+            )
+            for v in sources.values()
         }
+        known = values - {"unknown"}
         result["mode"][field] = next(iter(known)) if len(known) == 1 else "unknown"
     names = Counter(name_key(p["displayName"]) for p in base["participants"])
     for participant in base["participants"]:
