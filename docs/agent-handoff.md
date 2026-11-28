@@ -1,55 +1,31 @@
 # Statistics implementation handoff
 
-Updated 2026-11-26. This document is self-contained; the next agent should not need the prior chat. Start here before continuing delivery. All four private djcowchaser repositories are now pushed to main. The Git bundles linked below remain a verified fallback for recovery.
+Updated 2026-11-28. The user authorized bringing the four private djcowchaser staging repositories into the equivalent permanent SGLifers repositories, with accidental Jeremiah Brandt / jeremiahjbrandt commit identities corrected to Codex.
 
-## Current task and authorization
+## Permanent repository delivery
 
-The user requested implementation of log-first stat collection, cloud persistence and public visualization, with local testing. The latest delivery request is to **create private repositories under `djcowchaser` and push the three remaining implementations there**. The user will move them into the actual SGLifers repositories later. This replaces the earlier plan to push directly to SGLifers main or open PRs there.
+The permanent repositories are:
 
-The user also explicitly requested these handoff notes for a new agent session. Do not restart implementation or assume the commits have been lost. Do not deploy AWS or request AWS credentials for this handoff: the user will deploy from a different machine later. Infrastructure code includes the budget changes, but no live AWS resources or budgets were changed. Future user instructions determine any later deployment authorization.
+- [SGLifers/SplitStatsInfra](https://github.com/SGLifers/SplitStatsInfra): private backend, contracts, imports and infrastructure.
+- [SGLifers/SGL](https://github.com/SGLifers/SGL): public Windows collector and app.
+- [SGLifers/SGL-Discord-Bot](https://github.com/SGLifers/SGL-Discord-Bot): public signed statistics-command adapter and announcements.
+- [SGLifers/SplitStatsWeb](https://github.com/SGLifers/SplitStatsWeb): public frontend and preserved tournament archive.
 
-## Delivery status — completed
+The three existing upstream repositories matched the staging prerequisites exactly. Imported implementation trees were verified byte-for-byte against staging before follow-up repository-link and Windows test-harness fixes. Nine incoming commits had their author and committer identities corrected to `Codex <codex@openai.com>`, preserving their original timestamps, messages and code trees. Existing published upstream commits remain unchanged. The first four backend commits were already attributed to Codex and retain their original hashes. No force push is required. The private staging repositories remain unchanged historical snapshots.
 
-On 2026-11-26 the user created the three empty private staging repositories. Their privacy and empty refs were verified, and all three tested implementation commits were pushed to `main` without force. Remote commit IDs and private visibility were verified after the push. The delivery blocker is resolved for the requested private copies.
+This delivery transfers source and runs existing validation/site workflows. It does not deploy AWS, register Discord commands, change live budgets or publish a new desktop release. Both statistics endpoint configurations remain empty until the operator rollout. Future instructions determine deployment and release authorization.
 
-| Original source | Delivered private staging repository (`main`) | Tested implementation commit |
-| --- | --- | --- |
-| `SGLifers/SGL` | [djcowchaser/SGL](https://github.com/djcowchaser/SGL) | `6cda009480c446ae4b0d410cbe48b5ec730d5749` |
-| `SGLifers/SplitStatsWeb` | [djcowchaser/SplitStatsWeb](https://github.com/djcowchaser/SplitStatsWeb) | `9cbb662e3455dff2bae53c7a35eca122ecabd66c` |
-| `SGLifers/SGL-Discord-Bot` | [djcowchaser/SGL-Discord-Bot](https://github.com/djcowchaser/SGL-Discord-Bot) | `cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc` |
+## Corrected history and recovery
 
-`djcowchaser/SplitStatsInfra` is also private and pushed to main. Its backend implementation is `4eaafcbad69913309d4cdce2cb5ada16366005ee`, tournament manifest follow-up is `96a95c5541f04ce96c00d1c3bd07abec15824770`, and initial recovery/handoff is `e5e3f60fce8a31b23f8cf24275e3db9e45fbd6de`. Later commits update this delivery record. SGL includes a follow-up to original implementation `a381cee31b97e68b8abe84ad695ac5222ffb216e`: Windows CI passed all 27 collector assertions but found a test-fixture cleanup lock; `6cda009` clears SQLite pools before deleting the isolated fixture. These repositories retain the original upstream history. The surviving workspace checkouts keep their original SGLifers `origin` and add the private copy as `staging`; local implementation branches remain `feat/statistics-v1`.
+[The commit map](../handoff/statistics-v1/commit-map.json) records original staging hashes, corrected implementation hashes and unchanged upstream prerequisites. [The recovery manifest](../handoff/statistics-v1/manifest.json) records corrected branch heads and bundle checksums. Current bundles have been regenerated from the corrected history and include permanent-repository link updates; the frontend bundle also includes the Windows CRLF test-harness fix. Do not use old staging hashes when referring to the corrected permanent commits.
 
-The user's next step is to move the changes to the actual SGLifers repositories later. Do not create PRs, merge into SGLifers, transfer repositories or deploy AWS without subsequent task instructions. New sessions can clone the private repositories directly; rebuilding from the bundles is optional.
+For normal continuation, fetch the permanent repository's main branch and inspect local changes before switching. Git bundles remain an optional fallback: fetch the corresponding bundle into a clone containing its prerequisite, after checking its SHA-256 and running `git bundle verify`. Never force-push an existing main branch or replace newer user work.
 
-Historical access issue: SGLifers pushes, fork creation and branch creation returned HTTP 403. Both GraphQL and REST private-repository creation were also rejected by the integration. The user resolved the immediate delivery task by creating the private staging repositories manually; the integration can push to them. This does not establish that organization write or repository-creation access has been fixed. Keep this distinction when attempting future transfers/PRs.
+## Validation for the transfer
 
-## When the user later moves the changes upstream
+Local checks passed for the 54 backend tests, 52 bot tests, 43 sharing tests and 27 statistics collector assertions. The desktop built without warnings/errors and isolated Hosting checks passed. Dashboard tests initially exposed an LF-only import-removal regex on Windows; accepting CRLF fixed the harness and all eight tests/build passed. Backend ARM64 packaging and CloudFormation lint passed. Deployment scripts are checked with mocked AWS only. Existing CI repeats the runtime-specific checks, including Python 3.13 and Windows WPF coverage.
 
-The SGLifers repositories already exist, so moving this work normally means fetching the staging history into a clone of the matching upstream and reviewing/merging the implementation commits. Do not assume GitHub repository transfer can replace an existing destination. For SGL, include both the original implementation and its fixture-cleanup follow-up; the other two repositories each have one implementation commit. Compare the current upstream main to the manifest prerequisite and resolve any intervening changes in an isolated branch. Preserve history, avoid force-pushing main, and use whatever merge/PR workflow the future user explicitly requests. Update repository links and integration settings only as part of that later authorized work.
-
-## Recover the exact commits on another machine
-
-[handoff/statistics-v1/manifest.json](../handoff/statistics-v1/manifest.json) records bundle SHA-256 checksums, exact implementation commits, prerequisite commits, source repositories and requested destinations. Each bundle contains the implementation branch and requires the public upstream base history. This saves the exact tested commits without duplicating an entire upstream history.
-
-If the existing `/workspace/SGL`, `/workspace/SplitStatsWeb` and `/workspace/SGL-Discord-Bot` checkouts survive, inspect their `git status`, `git log` and remotes first. Their local `feat/statistics-v1` branches already hold the commits above. Do not discard any newer user work.
-
-For a fresh machine, normally clone `https://github.com/djcowchaser/SGL.git`, `https://github.com/djcowchaser/SplitStatsWeb.git`, `https://github.com/djcowchaser/SGL-Discord-Bot.git` and this repository, then use their main branches. Inspect existing work before switching or updating branches.
-
-For fallback recovery from a bundle, clone this private backend repository and each matching public upstream, then fetch the bundle. Example for SGL, replacing the bundle path with the actual clone location:
-
-```sh
-git clone https://github.com/SGLifers/SGL.git SGL
-cd SGL
-git bundle verify /path/to/SplitStatsInfra/handoff/statistics-v1/SGL.bundle
-git fetch /path/to/SplitStatsInfra/handoff/statistics-v1/SGL.bundle refs/heads/feat/statistics-v1:refs/heads/feat/statistics-v1
-git switch feat/statistics-v1
-git rev-parse HEAD
-```
-
-Repeat using each repository and its matching `.bundle`. Verify `HEAD` against the table/manifest. Clone full history, or fetch the manifest's prerequisite if using a shallow checkout. Check the bundle's SHA-256 against the manifest and run `git bundle verify` in the matching clone before importing.
-
-The private staging pushes are already complete; do not repeat creation or initial push as a new task. Before further work, inspect current remote heads in case the user has since advanced them. The bundle checksums describe the delivered snapshots, including the Windows fixture-cleanup follow-up, and must be updated if a bundled snapshot is replaced.
+The earlier implementation and staging validation below remains historical evidence; it is not a live AWS/Discord pilot. See [deployment.md](deployment.md) for the distinct operator rollout.
 
 ## Implemented behavior and agreed product decisions
 
@@ -109,13 +85,13 @@ cfn-lint -r us-west-2 -t infra/template.yaml
 
 On the original workspace, tools were installed under `/workspace/scratch/dotnet/dotnet`, `/workspace/scratch/stats-venv/bin/python` and `/workspace/scratch/pwsh/pwsh`. These paths may not survive a new environment; use available tools or install documented dependencies. Do not assume workspace artifacts or chat attachments are durable; use the committed bundles instead.
 
-## Staging CI and hosting
+## Historical staging CI and hosting (2026-11-26)
 
 The new private copies retain the existing workflows. Dashboard validation, Discord service validation, SGL sharing validation and the Linux statistics collector workflow passed after the initial staging push. After the SQLite fixture-cleanup follow-up, [Windows CI](https://github.com/djcowchaser/SGL/actions/runs/45895069578) passed every test step and unsigned packaging. This verifies automated Windows/WPF checks; it does not verify capture from a running game or live AWS/Discord behavior.
 
-The setup-guide Pages workflow failed because the new SGL repository has no configured Pages site (HTTP 404). SplitStatsWeb's Pages workflow passed its frontend checks/build, then failed when attempting to create a site with the integration (HTTP 403). These are staging hosting configuration issues. Neither failure is an AWS deployment or proof of a code/test failure. Do not enable public Pages hosting for the private copies merely to clear these checks; the user requested staging code and will move it later. Existing SGLifers hosting was not changed.
+The setup-guide Pages workflow failed because the new SGL repository has no configured Pages site (HTTP 404). SplitStatsWeb's Pages workflow passed its frontend checks/build, then failed when attempting to create a site with the integration (HTTP 403). These are staging hosting configuration issues. Neither failure is an AWS deployment or proof of a code/test failure. Do not enable public Pages hosting for the private copies merely to clear these checks; the user requested private staging at that time. The later permanent-repository delivery preserves the existing SGLifers hosting workflows.
 
-## Later rollout work, separate from staging delivery
+## Later rollout work, separate from repository delivery
 
 [docs/deployment.md](deployment.md) is the operator guide. Deploy on the user's credentialed machine, initially disabled and preserving any live sharing/statistics budget pause. Supply the actual account/profile, guild, host/admin policy, bot-secret reference/public key, monitored email, cutoff topic and frontend origin. Bootstrap reviewed player mappings, wire/register signed commands, then configure client API URLs. Both SGL and SplitStatsWeb currently have empty statistics URLs, so they do not contact an undeployed backend.
 

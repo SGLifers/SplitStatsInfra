@@ -1,0 +1,47 @@
+{
+  "SGL": {
+    "source": "6cda009480c446ae4b0d410cbe48b5ec730d5749",
+    "base": "2ed34bd1524c29b2c314b8508d2d7e9622d51951",
+    "imported": "7ac9db63d1f068c7f4ad6f46223f7511536e2a1f",
+    "identityCorrections": 2,
+    "commits": {
+      "a381cee31b97e68b8abe84ad695ac5222ffb216e": "2491d26bc85c8a7024db2722baa8f2609efd1d53",
+      "6cda009480c446ae4b0d410cbe48b5ec730d5749": "7ac9db63d1f068c7f4ad6f46223f7511536e2a1f"
+    }
+  },
+  "SGL-Discord-Bot": {
+    "source": "cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc",
+    "base": "7e9bea22c61669b573d27d4f4242c6b6374dde9a",
+    "imported": "0a5fa1a67d2de90617b79a0c8477d933843f0703",
+    "identityCorrections": 1,
+    "commits": {
+      "cd3b6bb86e1643092eb067ff0ce0ff0d0303b8fc": "0a5fa1a67d2de90617b79a0c8477d933843f0703"
+    }
+  },
+  "SplitStatsWeb": {
+    "source": "9cbb662e3455dff2bae53c7a35eca122ecabd66c",
+    "base": "79a643f04acb35518a485a7c959c3b8c0a53d2f2",
+    "imported": "c74e1d55a538137dcfd08d0679678ea7740f3a32",
+    "identityCorrections": 1,
+    "commits": {
+      "9cbb662e3455dff2bae53c7a35eca122ecabd66c": "c74e1d55a538137dcfd08d0679678ea7740f3a32"
+    }
+  },
+  "SplitStatsInfra": {
+    "source": "724740205c1aee1cef67f67aec221461498b3902",
+    "base": null,
+    "imported": "38870958422c8be2f7de6b8de89ad3c12a09a32d",
+    "identityCorrections": 5,
+    "commits": {
+      "e77dd6082622407a006414a787a120129c4b4c27": "e77dd6082622407a006414a787a120129c4b4c27",
+      "e3e5fed34d94883095826f69f2ca1454c6917f31": "e3e5fed34d94883095826f69f2ca1454c6917f31",
+      "4a86108906bed39a133f1e12d51526ad9dd90ce8": "4a86108906bed39a133f1e12d51526ad9dd90ce8",
+      "7c748bf4c07bb6a8a6700157c7e6b1e405fb2600": "7c748bf4c07bb6a8a6700157c7e6b1e405fb2600",
+      "4eaafcbad69913309d4cdce2cb5ada16366005ee": "e5c41792ebfc616809b20fca60227fd03ba6f0e4",
+      "96a95c5541f04ce96c00d1c3bd07abec15824770": "38117adf99f4229851b922f4468942b0f266d3be",
+      "e5e3f60fce8a31b23f8cf24275e3db9e45fbd6de": "53654885780626a460cb5d10377949d45ed176d7",
+      "33031cae3a2012de11fa99c95a63148bc257d905": "17d99f6aab880657898e9c62797d1229091bd4b1",
+      "724740205c1aee1cef67f67aec221461498b3902": "38870958422c8be2f7de6b8de89ad3c12a09a32d"
+    }
+  }
+}

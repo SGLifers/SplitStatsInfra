@@ -5,7 +5,7 @@ The initial implementation includes versioned contracts, a log parser and SQLite
 ## Confirmed scope
 
 - SGL owns collection and upload; SplitStatsWeb owns only the frontend; SplitStatsInfra owns backend, contracts, event import tooling and AWS infrastructure.
-- The backend is initially hosted at `djcowchaser/SplitStatsInfra`, with an organization transfer planned later.
+- The backend is maintained at `SGLifers/SplitStatsInfra`; the private `djcowchaser` repository is a staging snapshot.
 - Use on-demand DynamoDB and lightweight Lambda with private S3 archives, starting with game-log observations.
 - One host submits each match; retries and later source enrichment remain idempotent.
 - Publish collected-history totals and leaderboards plus at most the latest ten community matches per player/gamemode. Keep historical contributions private for repairs.
@@ -43,4 +43,4 @@ The existing SGL-Discord-Bot README describes REST announcement endpoints, membe
 4. Pilot representative sanitized Windows logs and controlled retries/repairs before enabling community collection.
 5. Connect independently released clients and import approved tournament observations if desired.
 
-Keep releases independent. During the later GitHub organization transfer, update repository links, CI permissions and any GitHub OIDC subject restrictions. AWS resource names should use stable service/environment identifiers rather than the GitHub owner, so the transfer does not recreate data stores.
+Keep releases independent. Repository links now target SGLifers. Any future GitHub OIDC deployment identity must explicitly trust the permanent repository; no cloud deployment permissions are changed by copying the Git history. AWS resource names should use stable service/environment identifiers rather than the GitHub owner, so the transfer does not recreate data stores.

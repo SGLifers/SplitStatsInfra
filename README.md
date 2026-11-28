@@ -15,7 +15,7 @@ The initial implementation is locally tested and has **not been deployed to AWS*
 
 ## Agent handoff
 
-Read [the self-contained continuation notes](docs/agent-handoff.md) for the delivered private staging repositories, exact tested commits and recoverable Git bundles for SGL, SplitStatsWeb and SGL-Discord-Bot. SGL, SplitStatsWeb and SGL-Discord-Bot are now pushed to main in their private djcowchaser repositories; the bundles remain a recovery fallback.
+Read [the self-contained continuation notes](docs/agent-handoff.md) for the permanent SGLifers repositories, corrected commit identities, tested implementations and recoverable Git bundles. The private djcowchaser repositories remain unchanged staging snapshots; the current bundles use the corrected permanent history.
 
 ## Local validation
 
@@ -45,4 +45,4 @@ Tests use synthetic data and Moto/mocks, without AWS credentials. The package ta
 
 Read [the architecture](docs/stats-design.md), [source evidence](docs/stats-source-review.md), [cost comparison](docs/stats-costs.md) and [implementation status](docs/implementation-readiness.md). The default region is `us-west-2`. CI validates and packages only; AWS deployment is an explicit operator action. Keep credentials, raw logs, databases and generated private data out of Git.
 
-This repository is initially hosted under `djcowchaser`, with transfer to SGLifers planned. AWS resource identities do not depend on that GitHub owner.
+The permanent repository is `SGLifers/SplitStatsInfra`. The private `djcowchaser` repository is a staging snapshot. AWS resource identities do not depend on the GitHub owner.
