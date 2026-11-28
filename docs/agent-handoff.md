@@ -37,6 +37,10 @@ The earlier implementation and staging validation below remains historical evide
 
 Full Steam names now derive their first-20-character log lookup. Private observed-name and member-directory APIs support previewed idempotent bulk jobs. The live admin page is https://sglifers.github.io/SplitStatsWeb/admin.html and uses Discord PKCE login for reviewed linking. Current deployed backend code is `f7fcafe` (75 tests); frontend code is `3d704ef` (12 tests/build); bot command guidance is `57124de`. All CI passed and the signed-in browser page was verified. Real observations arrived and the user's original-name registration backfilled existing retained matches without reupload or duplicate totals. See the deployment record for details. Earlier validation counts and rollout descriptions below are historical; no AWS credential refresh or desktop release is pending for this follow-up.
 
+## Live map and mode correction follow-up (2026-11-28)
+
+Backend `ea16fb1` normalizes map names in public summaries and classifies explicit log evidence, frontend `319af98` displays readable maps/modes, and collector `e686700` is published as SGL 0.6.3. Seven existing observations received source-verified metadata revisions; a newly arrived Takedown classified automatically. Generic Deathmatch variants remain explicitly unspecified. The live browser history and signed updater download were verified. All checks passed (80 backend tests, 13 frontend tests, 31 collector assertions and Windows release checks). See the deployment record; no further deployment or release is pending for this follow-up.
+
 ## Implemented behavior and agreed product decisions
 
 - SGL is the collector. Hosting offers **Collect stats**, checked by default for each new lobby. Capture that choice with the Open Lobby request and preserve it through retries. A successful checked announcement arms collection; actual process/log identity and SERVER evidence still control capture. Open/Close Lobby manage Discord announcements rather than the game itself.
