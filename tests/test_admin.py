@@ -14,6 +14,22 @@ from test_service import observation
 
 
 class IdentityAndAdmin(unittest.TestCase):
+    def test_browser_preflight_succeeds_without_authenticating_or_reading_private_data(
+        self,
+    ):
+        auth, service = Mock(), Mock()
+        response = Api(service, auth).handle(
+            {
+                "rawPath": "/v1/stats/admin/auth/start",
+                "requestContext": {"http": {"method": "OPTIONS"}},
+                "headers": {"origin": "https://sglifers.github.io"},
+            }
+        )
+        self.assertEqual(response["statusCode"], 204)
+        self.assertEqual(response["body"], "")
+        auth.authenticate.assert_not_called()
+        service.public.assert_not_called()
+
     def setUp(self):
         self.store, self.queue = MemoryStore(), []
         self.service = Service(

@@ -34,6 +34,14 @@ class Api:
             )
             method = event.get("requestContext", {}).get("http", {}).get("method", "")
             headers = {k.lower(): v for k, v in event.get("headers", {}).items()}
+            if method == "OPTIONS":
+                # The HTTP API adds its explicitly configured CORS headers, but
+                # its $default integration still needs a successful status.
+                return {
+                    "statusCode": 204,
+                    "headers": {"Cache-Control": "no-store"},
+                    "body": "",
+                }
             if method == "GET" and path == "/health":
                 return reply(
                     200,
