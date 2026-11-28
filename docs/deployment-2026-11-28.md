@@ -28,6 +28,14 @@ The callback verifies Discord signatures, guild and administrator policy before 
 
 The first provisioning attempt exposed a missing API name. The template was corrected, the empty rolled-back stack was removed after checking retained resources, and the successful stack was recreated. Existing sharing/bot data was preserved.
 
+## Original-name linkage and bulk administration follow-up
+
+The subsequent Windows pilot delivered real SERVER observations. Original Steam names now register both their complete spelling and their first 20 Unicode characters, with normalization and ownership-collision checks. Reapplying a legacy alias upgrades its derived lookup; historical backfill deduplicates matching observations. The user's reviewed original-name link successfully backfilled four retained match entries and 47 medal events. The temporary explicit log-name repair was retired after confirming the original name alone supplied the derived lookup. No observations were rewritten or uploaded again. The reported Takedown match arrived, but its log evidence does not establish the exact mode; its unknown classification is retained.
+
+The [player-link administration page](https://sglifers.github.io/SplitStatsWeb/admin.html) is live. It shows observed unlinked names beside a searchable Discord member directory, accepts full Steam names, previews up to 25 links, and saves through idempotent asynchronous jobs. Known bots are excluded and no member assignments are guessed. Private review and writes require the current server Admin role or guild owner. Browser login uses PKCE through the existing SGL identity service; bearer credentials remain in page memory. Server Members intent is enabled for directory lookup. The guild `/stats` command was re-registered with original-name guidance.
+
+Backend commit `f7fcafe` is deployed; the active Lambda package matches the final local ZIP and the stack is UPDATE_COMPLETE, enabled and unpaused. Successful HTTP 204 preflight responses were verified from the exact Pages origin. Live checks covered private-route denial without authentication, member search, original-name preview, bulk save and retry using the same job, completed backfill, and absence of duplicate recent matches. The user completed Discord login and the authenticated browser page displayed their linked log name and member search result. Backend tests (75), frontend tests (12), frontend build and backend/frontend/bot CI passed. No desktop release is needed for these service and website changes.
+
 ## Remaining rollout work
 
 Admins must establish reviewed Discord/game-name aliases, for example `/stats link` with a selected member and exact observed game name. No bulk mapping was guessed or imported. Existing tournament data remains available as a separate static archive; it was not silently imported into community totals.

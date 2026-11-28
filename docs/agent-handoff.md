@@ -33,6 +33,10 @@ Local checks passed for the 54 backend tests, 52 bot tests, 43 sharing tests and
 
 The earlier implementation and staging validation below remains historical evidence; it is not a live AWS/Discord pilot. See [deployment.md](deployment.md) for the distinct operator rollout.
 
+## Live identity administration follow-up (2026-11-28)
+
+Full Steam names now derive their first-20-character log lookup. Private observed-name and member-directory APIs support previewed idempotent bulk jobs. The live admin page is https://sglifers.github.io/SplitStatsWeb/admin.html and uses Discord PKCE login for reviewed linking. Current deployed backend code is `f7fcafe` (75 tests); frontend code is `3d704ef` (12 tests/build); bot command guidance is `57124de`. All CI passed and the signed-in browser page was verified. Real observations arrived and the user's original-name registration backfilled existing retained matches without reupload or duplicate totals. See the deployment record for details. Earlier validation counts and rollout descriptions below are historical; no AWS credential refresh or desktop release is pending for this follow-up.
+
 ## Implemented behavior and agreed product decisions
 
 - SGL is the collector. Hosting offers **Collect stats**, checked by default for each new lobby. Capture that choice with the Open Lobby request and preserve it through retries. A successful checked announcement arms collection; actual process/log identity and SERVER evidence still control capture. Open/Close Lobby manage Discord announcements rather than the game itself.
