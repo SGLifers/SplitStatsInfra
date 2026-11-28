@@ -610,6 +610,9 @@
             "idempotency-key"
           ],
           "MaxAge": 300
+        },
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-api"
         }
       }
     },
