@@ -9,6 +9,17 @@ from splitstats.store import AwsStore
 
 _service = None
 _api = None
+_interaction_queue = None
+
+
+def enqueue_interaction(message):
+    global _interaction_queue
+    if _interaction_queue is None:
+        import boto3
+        from botocore.config import Config
+
+        _interaction_queue = boto3.client("sqs", config=Config(connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}))
+    _interaction_queue.send_message(QueueUrl=os.environ["QUEUE_URL"], MessageBody=json.dumps(message))
 
 
 def components():
@@ -61,15 +72,26 @@ def components():
 
 
 def api(event, context):
+    if event.get("rawPath") == "/v1/stats/discord/interactions" and event.get("requestContext", {}).get("http", {}).get("method") == "POST":
+        from splitstats.interactions import accept
+
+        values = lambda key: [x.strip() for x in os.environ.get(key, "").split(",") if x.strip()]
+        return accept(event, os.environ.get("DISCORD_PUBLIC_KEY", ""), os.environ["GUILD_ID"], values("ADMIN_ROLE_IDS"), values("ADMIN_IDS"), enqueue_interaction, enabled=os.environ.get("STATISTICS_ENABLED", "false") == "true")
     return components()[1].handle(event)
 
 
 def worker(event, context):
-    service, _ = components()
+    service, command_api = components()
     failures = []
     for record in event.get("Records", []):
         try:
-            service.process(json.loads(record["body"]))
+            message = json.loads(record["body"])
+            if message.get("kind") == "discord_interaction":
+                from splitstats.interactions import deliver
+
+                deliver(message["event"], command_api)
+            else:
+                service.process(message)
         except Exception:
             failures.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failures}

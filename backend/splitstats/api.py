@@ -124,19 +124,9 @@ class Api:
             return reply(503, {"error": "Statistics service unavailable."})
 
     def interaction(self, raw, headers):
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        from cryptography.exceptions import InvalidSignature
+        from .interactions import signed_value
 
-        stamp = headers.get("x-signature-timestamp", "")
-        try:
-            require(abs(self.clock() - int(stamp)) <= 300, "Expired interaction.", 401)
-            Ed25519PublicKey.from_public_bytes(bytes.fromhex(self.public_key)).verify(
-                bytes.fromhex(headers.get("x-signature-ed25519", "")),
-                stamp.encode() + raw,
-            )
-        except (ValueError, InvalidSignature):
-            raise Problem(401, "Invalid interaction signature.") from None
-        value = json.loads(raw)
+        value = signed_value(raw, headers, self.public_key, self.clock)
         if value.get("type") == 1:
             return reply(200, {"type": 1})
         require(

@@ -16,8 +16,10 @@ Public GET routes need no sign-in. POST intake and admin routes require a verifi
 - `POST /v1/stats/admin/aliases`: admin-only action link/alias-add/alias-remove/resolve with discordId, gameName, optional effectiveFrom/effectiveTo and reason; Idempotency-Key is the durable admin request ID.
 - `POST /v1/stats/admin/import`: admin-only event-scoped observation intake with the same idempotency contract.
 - `GET /v1/stats/jobs/{id}`: admin-only job result.
-- `POST /v1/stats/discord/interactions`: guild-only signed `/stats` commands, with ephemeral job receipts.
+- `POST /v1/stats/discord/interactions`: guild-only signed `/stats` commands. Signed PING gets an immediate PONG. Authorized commands get a type-5 ephemeral deferred response only after durable enqueue; the worker edits the original private reply with the result. Invalid signatures/guilds/roles never enqueue.
 
 No arbitrary historical match-by-ID route or archive URLs are public. Enrichment must reuse the exact matchKey and participant IDs, increase sourceRevision for corrections, and never rewrite log rounds/medals. Cross-source contradictory metrics become unknown. Bot identities must be explicit; no name-based bot guessing occurs. Unverified log clock values can retain `sourceTimestampRaw` and null UTC timestamps; recent sorting then explicitly falls back to receipt time.
 
 Public projection responses contain `dataRevision` and `computedAt`. Rankings and profiles can briefly retain the previous snapshot while indexing; failed jobs remain recoverable through pending dispatch and operator diagnostics. API responses cache for 30 seconds. Public frontend configuration contains only the service URL, never bearer tokens or bot/AWS credentials.
+
+Discord callback tokens exist only in encrypted private queue messages and memory, are never logged or returned publicly, and expired callbacks are discarded. Mutating commands retain their interaction ID as the durable request identity on retry.
