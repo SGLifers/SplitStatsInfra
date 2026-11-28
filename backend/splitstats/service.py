@@ -22,6 +22,9 @@ from .model import (
 )
 
 
+from .identity import alias_names, alias_operations
+
+
 class Service:
     def __init__(self, store, guild, enqueue=lambda message: None, clock=time.time):
         self.store, self.guild, self.enqueue, self.clock = (
@@ -235,6 +238,10 @@ class Service:
         )
         participants = {}
         for p in m["participants"]:
+            observed_key = name_key(p["displayName"])
+            previous = self.store.get("OBSERVEDNAMES#" + self.guild, observed_key)
+            if not previous or previous["lastSeen"] <= when:
+                self.store.put("OBSERVEDNAMES#" + self.guild, observed_key, {"gameName": p["displayName"], "lastSeen": when, "matchId": mid, "isBot": p.get("isBot"), "ambiguous": bool(p.get("ambiguousName"))})
             self.store.put(
                 "NAMES#" + self.guild + "#" + digest(name_key(p["displayName"])),
                 mid,
@@ -591,114 +598,15 @@ class Service:
             self._index(body["matchId"], record["match"], record["receivedAt"])
             job["affectedMatches"] = 1
         else:
-            name = name_key(body["gameName"])
-            apk = "ALIAS#" + self.guild + "#" + digest(name)
-            start = timestamp(body.get("effectiveFrom"))
-            end = timestamp(body.get("effectiveTo"))
+            names = {name_key(v) for v in alias_names(body["gameName"])}
             if not job.get("aliasApplied"):
-                aliases = self.store.query(apk)
-                operations = []
-                if body["action"] == "alias-remove":
-                    owned = [
-                        (k, v)
-                        for k, v in aliases
-                        if v["playerId"] == pid
-                        and (not v.get("to") or v.get("retiredBy") == jid)
-                    ]
-                    require(owned, "No active alias found.", 404)
-                    for key, v in owned:
-                        require(
-                            not v.get("from") or v["from"] < (end or job["createdAt"]),
-                            "Alias cannot end before it starts.",
-                        )
-                        v["to"] = end or job["createdAt"]
-                        v["retiredBy"] = jid
-                        operations.extend(
-                            [
-                                ("put", apk, key, v),
-                                (
-                                    "put",
-                                    "PLAYERALIASES#" + self.guild + "#" + pid,
-                                    digest(name) + "#" + key,
-                                    v,
-                                ),
-                            ]
-                        )
-                else:
-                    for _, other in aliases:
-                        overlap = (
-                            end is None
-                            or other.get("from") is None
-                            or other["from"] < end
-                        ) and (
-                            other.get("to") is None
-                            or start is None
-                            or start < other["to"]
-                        )
-                        require(
-                            not overlap or other["playerId"] == pid,
-                            "Alias is already assigned in that interval.",
-                            409,
-                        )
-                    profile = self.store.get("PLAYERS#" + self.guild, pid) or {}
-                    operations.append(
-                        (
-                            "put",
-                            "PLAYERS#" + self.guild,
-                            pid,
-                            {
-                                "playerId": pid,
-                                "discordId": discord,
-                                "displayName": body.get(
-                                    "displayName",
-                                    profile.get("displayName", body["gameName"]),
-                                ),
-                            },
-                        )
-                    )
-                    alias = {
-                        "playerId": pid,
-                        "spelling": body["gameName"],
-                        "from": start,
-                        "to": end,
-                    }
-                    if not any(
-                        other["playerId"] == pid
-                        and other.get("from") == start
-                        and other.get("to") == end
-                        for _, other in aliases
-                    ):
-                        operations.extend(
-                            [
-                                ("put", apk, jid, alias),
-                                (
-                                    "put",
-                                    "PLAYERALIASES#" + self.guild + "#" + pid,
-                                    digest(name) + "#" + jid,
-                                    alias,
-                                ),
-                            ]
-                        )
+                operations = alias_operations(self, body, pid, jid, job["createdAt"])
+                require(len(operations) <= 95, "Alias operation exceeds its bounded transaction; narrow the effective interval.")
                 job["aliasApplied"] = True
-                require(
-                    len(operations) <= 95,
-                    "Alias operation exceeds its bounded transaction; narrow the effective interval.",
-                )
-                operations.extend(
-                    [
-                        ("put", pk, jid, job),
-                        ("put", "REBUILD#" + self.guild, jid, {"pending": True}),
-                    ]
-                )
+                operations.extend([("put", pk, jid, job), ("put", "REBUILD#" + self.guild, jid, {"pending": True})])
                 self.store.transact(operations)
             self.store.put("REBUILD#" + self.guild, jid, {"pending": True})
-            affected = [
-                (mid, v)
-                for mid, v in self.store.query(
-                    "NAMES#" + self.guild + "#" + digest(name)
-                )
-                if mid > job.get("cursor", "")
-            ]
+            affected = sorted({mid: v for name in names for mid, v in self.store.query("NAMES#" + self.guild + "#" + digest(name)) if mid > job.get("cursor", "")}.items())
             batch = affected[:8]
             for mid, _ in batch:
                 record = self.store.get("MATCHES#" + self.guild, mid)

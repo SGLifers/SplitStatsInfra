@@ -43,6 +43,25 @@ class Api:
                         "enabled": self.service.enabled and not self.service.paused(),
                     },
                 )
+            if method == "GET" and path.startswith("/v1/stats/admin/"):
+                authorization = headers.get("authorization", "")
+                self.auth.authenticate(authorization, admin=True)
+                query = event.get("queryStringParameters") or {}
+                if path == "/v1/stats/admin/me":
+                    return reply(200, self.auth.http(self.auth.identity + "/me", authorization))
+                if path == "/v1/stats/admin/names":
+                    from .admin import review
+
+                    require(set(query) <= {"after", "includeLinked"}, "Invalid review filters.")
+                    return reply(200, review(self.service, query.get("after", ""), query.get("includeLinked") == "1"))
+                if path == "/v1/stats/admin/members":
+                    require(set(query) <= {"after", "search"}, "Invalid directory filters.")
+                    return reply(200, self.auth.members(query.get("after", ""), query.get("search", "")))
+                if path.startswith("/v1/stats/admin/batches/"):
+                    from .admin import batch_status
+
+                    return reply(200, batch_status(self.service, path.rsplit("/", 1)[-1]))
+                raise Problem(404, "Not found.")
             if method == "GET" and path.startswith("/v1/stats/receipts/"):
                 actor = self.auth.authenticate(headers.get("authorization", ""))
                 return reply(200, self.service.receipt(path.rsplit("/", 1)[-1], actor))
@@ -81,6 +100,15 @@ class Api:
             require(len(raw) <= MAX_BODY, "Request too large.", 413)
             if method == "POST" and path == "/v1/stats/discord/interactions":
                 return self.interaction(raw, headers)
+            if method == "POST" and path.startswith("/v1/stats/admin/auth/"):
+                body = json.loads(raw)
+                if path == "/v1/stats/admin/auth/start":
+                    return reply(200, self.auth.start_login(body))
+                if path == "/v1/stats/admin/auth/poll":
+                    return reply(200, self.auth.poll_login(body))
+                if path == "/v1/stats/admin/auth/logout":
+                    return reply(200, self.auth.logout(headers.get("authorization", "")))
+                raise Problem(404, "Not found.")
             require(
                 method == "POST"
                 and path
@@ -88,6 +116,7 @@ class Api:
                     "/v1/stats/observations",
                     "/v1/stats/admin/aliases",
                     "/v1/stats/admin/import",
+                    "/v1/stats/admin/aliases/bulk",
                 ),
                 "Not found.",
                 404,
@@ -102,6 +131,13 @@ class Api:
                 headers.get("authorization", ""),
                 admin=path.startswith("/v1/stats/admin/"),
             )
+            if path.endswith("/aliases/bulk"):
+                from .admin import prepare_links, bulk
+
+                links = prepare_links(body, self.auth)
+                preview = body.get("dryRun", False)
+                result = bulk(self.service, links, actor, headers.get("idempotency-key", ""), preview)
+                return reply(200 if preview else 202, result)
             if path.endswith(("/observations", "/import")):
                 require(
                     headers.get("idempotency-key") == body.get("observationId"),
@@ -211,6 +247,13 @@ class Api:
                 "gameName": args.get("game-name"),
                 "reason": args.get("reason", "Discord admin command"),
             }
+            resolved = data.get("resolved", {})
+            target = args.get("member")
+            user = resolved.get("users", {}).get(target)
+            if user:
+                from .http import Authorizer
+
+                body["displayName"] = Authorizer.member_summary({**resolved.get("members", {}).get(target, {}), "user": user})["displayName"]
             if command["name"] == "resolve":
                 body.pop("gameName", None)
                 body["matchId"] = args.get("match")

@@ -42,6 +42,11 @@ class MemoryStore:
                 else:
                     self.delete(pk, sk)
 
+    def query_page(self, pk, after="", limit=50):
+        rows = [(sk, value) for sk, value in self.query(pk) if sk > after]
+        page = rows[:limit]
+        return page, page[-1][0] if len(rows) > limit else None
+
     @contextmanager
     def lock(self, guild):
         with self.mutex:
@@ -153,6 +158,15 @@ class AwsStore:
                     }
                 )
         self.table.meta.client.transact_write_items(TransactItems=actions)
+
+    def query_page(self, pk, after="", limit=50):
+        from boto3.dynamodb.conditions import Key
+
+        args = {"KeyConditionExpression": Key("pk").eq(pk), "ConsistentRead": True, "Limit": limit}
+        if after:
+            args["ExclusiveStartKey"] = {"pk": pk, "sk": after}
+        result = self.table.query(**args)
+        return [(x["sk"], json.loads(x["data"])) for x in result.get("Items", [])], result.get("LastEvaluatedKey", {}).get("sk")
 
     @contextmanager
     def lock(self, guild):

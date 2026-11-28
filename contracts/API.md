@@ -23,3 +23,15 @@ No arbitrary historical match-by-ID route or archive URLs are public. Enrichment
 Public projection responses contain `dataRevision` and `computedAt`. Rankings and profiles can briefly retain the previous snapshot while indexing; failed jobs remain recoverable through pending dispatch and operator diagnostics. API responses cache for 30 seconds. Public frontend configuration contains only the service URL, never bearer tokens or bot/AWS credentials.
 
 Discord callback tokens exist only in encrypted private queue messages and memory, are never logged or returned publicly, and expired callbacks are discarded. Mutating commands retain their interaction ID as the durable request identity on retry.
+
+## Administrator web review
+
+The public site includes `admin.html`; every private endpoint independently verifies the SGL session and current server administrator policy. The browser uses the existing PKCE sign-in through `/v1/stats/admin/auth/start` and `/poll` (no additional Discord redirect URL), keeps its bearer session only in memory, and revokes it through `/logout` on sign-out. No token or roster is stored in browser storage or public HTML.
+
+- `GET /v1/stats/admin/me`: current authorized administrator profile.
+- `GET /v1/stats/admin/names?after=...&includeLinked=1`: a bounded page of observed game names. Known bots are omitted; ambiguous participant names remain explicit. The cursor advances observed-name rows even if linked rows were filtered out.
+- `GET /v1/stats/admin/members?after=...` or `?search=...`: a private page/search of verified guild members, excluding bots and pending members. Requires the application's Server Members intent. Only ID, username and display name are returned.
+- `POST /v1/stats/admin/aliases/bulk`: `{"links":[{"gameName":"original Steam name","discordId":"member ID"}],"dryRun":true}` previews at most 25 rows without writes. `dryRun:false` requires an Idempotency-Key and submits durable per-row jobs after validating the whole batch. Current membership is checked server-side. Collisions in either the full or derived name prevent submission; worker-side checks handle concurrent changes.
+- `GET /v1/stats/admin/batches/{id}`: private per-row publication/rejection status. Retry an uncertain save with the same key and unchanged rows; changing the payload under an existing batch identity is rejected.
+
+Name registration preserves the original spelling and also indexes its first 20 Unicode characters, truncating before NFC/casefold comparison. Original and log spellings share ownership intervals and retirement. Different Discord accounts cannot reserve overlapping derived names; explicit per-participant resolution remains necessary for genuinely shared/ambiguous names. Adding or reapplying a full-name alias backfills both spelling variants without uploading the match again. Previously registered long aliases should be reapplied once to populate the new derived index; original receipts and observations remain unchanged.

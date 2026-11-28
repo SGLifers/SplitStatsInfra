@@ -8,7 +8,7 @@ The initial statistics service is deployed in **us-west-2**. The [public dashboa
 
 - Authenticated, actor-bound intake, immutable private S3 observations, durable receipts and idempotent SQS processing.
 - On-demand DynamoDB contributions and precomputed public totals/rankings; latest **ten** matches per player or gamemode. Older contributions stay private for repairs.
-- Discord identity links and exact Unicode-normalized aliases. New aliases backfill unambiguous history by default. Administrator repair jobs use checkpointed batches; bots are excluded.
+- Discord identity links and Unicode-normalized original/log aliases, including automatic 20-character truncation with collision checks. New aliases backfill unambiguous history by default. The administrator web page provides private observed-name/member review and previewed bulk linking. Administrator repair jobs use checkpointed batches; bots are excluded.
 - Unknown/missing/conflicted values remain distinct from zero. Raw log scores never become inferred kills, damage or XP.
 - Reviewed tournament imports retain separate event totals and preserve missing scoreboard coverage. The original static archive remains usable independently.
 - A statistics budget guard subscribes to the existing sharing budget topic. The deployed account-wide budget is $30, with alerts above $15/$24/$30. The estimated statistics cost is $3–7/month, with a $10 planning allowance inside that account budget. These are estimates, not spending caps.
