@@ -2,6 +2,12 @@
 
 Updated 2026-11-28. The user authorized bringing the four private djcowchaser staging repositories into the equivalent permanent SGLifers repositories, with accidental Jeremiah Brandt / jeremiahjbrandt commit identities corrected to Codex.
 
+## Latest authorization and deployment
+
+The user subsequently authorized deployment on 2026-11-28. The production stats service, existing sharing-budget update and bot integration are deployed in us-west-2. The public dashboard is connected. Discord validated the signed direct callback, and the user confirmed a real `/stats aliases` command returned a private response. See [the deployment record](deployment-2026-11-28.md) for current state. A desktop 0.6.2 release connects the production endpoint; verify its release status through GitHub rather than inferring it from a local build.
+
+The repository-delivery restrictions below describe the earlier source migration, not a prohibition on this later authorized deployment. No real game observations or identity aliases were fabricated for validation. A Windows match-capture pilot and reviewed member mappings remain rollout tasks.
+
 ## Permanent repository delivery
 
 The permanent repositories are:
@@ -13,7 +19,7 @@ The permanent repositories are:
 
 The three existing upstream repositories matched the staging prerequisites exactly. Imported implementation trees were verified byte-for-byte against staging before follow-up repository-link and Windows test-harness fixes. Nine incoming commits had their author and committer identities corrected to `Codex <codex@openai.com>`, preserving their original timestamps, messages and code trees. Existing published upstream commits remain unchanged. The first four backend commits were already attributed to Codex and retain their original hashes. No force push is required. The private staging repositories remain unchanged historical snapshots.
 
-This delivery transfers source and runs existing validation/site workflows. It does not deploy AWS, register Discord commands, change live budgets or publish a new desktop release. Both statistics endpoint configurations remain empty until the operator rollout. Future instructions determine deployment and release authorization.
+The earlier repository delivery transferred source and ran existing validation/site workflows. At that point it had not deployed AWS, registered Discord commands, changed live budgets or published a desktop release. The subsequent authorized deployment is recorded above. The later deployment populated both production statistics endpoint configurations. Future instructions determine deployment and release authorization.
 
 ## Corrected history and recovery
 

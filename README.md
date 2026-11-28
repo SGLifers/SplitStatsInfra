@@ -2,7 +2,7 @@
 
 Backend, contracts and AWS infrastructure for SplitGate Lifers statistics. [SGL](https://github.com/SGLifers/SGL) collects observations; this service stores, indexes and serves them; [SplitStatsWeb](https://github.com/SGLifers/SplitStatsWeb) renders the public dashboard and tournament archive. [SGL-Discord-Bot](https://github.com/SGLifers/SGL-Discord-Bot) forwards signed administrator commands.
 
-The initial implementation is locally tested and has **not been deployed to AWS**. Collection starts with game logs. Scoreboard and memory extraction remain future collectors; their metric names and enrichment contract are supported. Real Windows host logs and live AWS/Discord integration still need a pilot.
+The initial statistics service is deployed in **us-west-2**. The [public dashboard](https://sglifers.github.io/SplitStatsWeb/) uses its API, and the SGL Discord application serves signed, administrator-only commands. See [the deployment record](docs/deployment-2026-11-28.md). Collection starts with game logs; scoreboard and memory extraction remain future collectors. Capture from a real Windows match still needs a host pilot.
 
 ## Behavior
 
@@ -11,7 +11,7 @@ The initial implementation is locally tested and has **not been deployed to AWS*
 - Discord identity links and exact Unicode-normalized aliases. New aliases backfill unambiguous history by default. Administrator repair jobs use checkpointed batches; bots are excluded.
 - Unknown/missing/conflicted values remain distinct from zero. Raw log scores never become inferred kills, damage or XP.
 - Reviewed tournament imports retain separate event totals and preserve missing scoreboard coverage. The original static archive remains usable independently.
-- A statistics budget guard subscribes to the existing sharing budget topic. The account-wide source default is $30, with alerts above $15/$24/$30; no live budget change has occurred. The estimated statistics cost is $3–7/month, with a $10 planning allowance inside that account budget. These are estimates, not spending caps.
+- A statistics budget guard subscribes to the existing sharing budget topic. The deployed account-wide budget is $30, with alerts above $15/$24/$30. The estimated statistics cost is $3–7/month, with a $10 planning allowance inside that account budget. These are estimates, not spending caps.
 
 ## Agent handoff
 

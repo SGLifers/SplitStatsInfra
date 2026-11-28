@@ -1,6 +1,6 @@
 # Operator deployment and verification
 
-Implementation and local validation do not deploy AWS. CI builds/tests and uploads a Lambda package artifact only. Run the following steps on the operator's credentialed machine later. Replace placeholders locally; secrets and private identity/log data never belong in Git or chat.
+The initial production rollout is complete; see [the verified deployment record](deployment-2026-11-28.md). CI still builds/tests and uploads a Lambda package artifact only. Use the following steps for explicit updates or a new environment on an operator's credentialed machine. Replace placeholders locally; secrets and private identity/log data never belong in Git or chat.
 
 ## Prepare the account and package
 

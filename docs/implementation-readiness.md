@@ -1,6 +1,6 @@
 # Implementation status
 
-The initial implementation includes versioned contracts, a log parser and SQLite outbox in SGL, authenticated intake, private persistence, precomputed public read models, alias administration, tournament conversion, dashboard integration and budget infrastructure. Local tests cover the synthetic pipeline; no AWS deployment has occurred. See [the operator handoff](deployment.md). Historical alias backfill, bot-player exclusion and the Hosting collection workflow are confirmed. No product-policy questions remain open for the initial implementation; pilot/deployment inputs are listed below.
+The initial implementation includes versioned contracts, a log parser and SQLite outbox in SGL, authenticated intake, private persistence, precomputed public read models, alias administration, tournament conversion, dashboard integration and budget infrastructure. Local tests cover the synthetic pipeline. AWS deployment, real Discord command replies, the read API and budget cutoff controls have now been verified; real Windows match capture remains a pilot task. See [the deployment record](deployment-2026-11-28.md). See [the operator handoff](deployment.md). Historical alias backfill, bot-player exclusion and the Hosting collection workflow are confirmed. No product-policy questions remain open for the initial implementation; pilot/deployment inputs are listed below.
 
 ## Confirmed scope
 
@@ -14,7 +14,7 @@ The initial implementation includes versioned contracts, a log parser and SQLite
 - Adding an alias backfills matching, unambiguous retained history by default. Explicit effective-date limits remain available; collisions stay unresolved. Reindex affected totals, rankings and recent lists.
 - Exclude identified bot players from public player statistics and leaderboards. Human players remain eligible in mixed matches; uncertainty is preserved rather than guessing bot/human identity from a name. This records "Exclude bots" as participant exclusion, not exclusion of every mixed match.
 - Put a **Collect stats** option beside Open Lobby on SGL's Hosting tab, checked by default for a new lobby. The captured choice applies to that lobby session; it is not a one-time global opt-in or a separate manual stats-start workflow.
-- Plan a $30/month account-wide budget, with a $10 statistics planning allowance within it. No live budget changes or deployments have occurred.
+- Plan a $30/month account-wide budget, with a $10 statistics planning allowance within it. The $30 account budget and initial statistics deployment are now live; alerts are not a hard spending cap.
 
 ## Confirmed collection workflow
 

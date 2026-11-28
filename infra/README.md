@@ -6,4 +6,4 @@ The existing SGL sharing stack owns the single $30 account-wide budget. This sta
 
 Use [parameters.example.json](parameters.example.json) and the [deployment guide](../docs/deployment.md) on a credentialed operator machine. `scripts/deploy.py` verifies account and artifact-bucket ownership, checks both guards, preserves pauses and unspecified parameters, then waits for stack completion. Plan-only uses read-only AWS checks. CI never calls the deployment script.
 
-Validate locally with `cfn-lint -r us-west-2 -t infra/template.json`. No AWS resources have been deployed by this implementation work.
+Validate locally with `cfn-lint -r us-west-2 -t infra/template.json`. The production stack is deployed in us-west-2; see [the deployment record](../docs/deployment-2026-11-28.md) for verified endpoints and controls.
