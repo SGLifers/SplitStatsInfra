@@ -39,9 +39,11 @@ def validate_scoreboard(value):
         required_row = {
             "rowId", "gameName", "isBot", "teamIndex", "cells"
         }
-        require(isinstance(row, dict) and required_row <= set(row) <= required_row | {"teamName"}, "Invalid native scoreboard row.")
+        require(isinstance(row, dict) and required_row <= set(row) <= required_row | {"teamName", "gameTeamId"}, "Invalid native scoreboard row.")
         if "teamName" in row:
             label(row["teamName"])
+        if "gameTeamId" in row:
+            require(type(row["gameTeamId"]) is int and 0 <= row["gameTeamId"] <= 31, "Invalid game team ID.")
         identifier(row["rowId"])
         require(row["rowId"] not in ids, "Duplicate scoreboard row.")
         ids.add(row["rowId"])
@@ -56,6 +58,9 @@ def validate_scoreboard(value):
                     and not any(ord(c) < 32 for c in cell), "Invalid display value.")
     for index in {r["teamIndex"] for r in rows}:
         require(len({r.get("teamName") for r in rows if r["teamIndex"] == index}) == 1, "Inconsistent scoreboard team names.")
+        require(len({r.get("gameTeamId") for r in rows if r["teamIndex"] == index}) == 1, "Inconsistent game team IDs.")
+    groups = {(r['teamIndex'],r['gameTeamId']) for r in rows if 'gameTeamId' in r}
+    require(len({g[1] for g in groups}) == len(groups), "Duplicate game team ID across scoreboard groups.")
 
 
 def enrich(observation, base):
@@ -133,5 +138,9 @@ def enrich(observation, base):
         "profile": PROFILE, "coveredPlayers": sum(p["isBot"] is False for p in participants),
         "unlinkedRows": len(evidence["rows"]) - len(participants),
         "unmappedColumns": [c for c in evidence["columns"] if c not in labels or counts[c] != 1],
+    }
+    result['scoreboardTeamNames'] = {} if ffa else {
+        'Team_' + str(row['gameTeamId']):row['teamName']
+        for row in evidence['rows'] if 'gameTeamId' in row and 'teamName' in row
     }
     return result

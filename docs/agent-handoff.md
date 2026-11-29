@@ -4,6 +4,9 @@ Updated 2026-11-28. The user authorized bringing the four private djcowchaser st
 
 ## Latest authorization and deployment
 
+The user authorized the new UTC Matches table, finish reasons, scores and winners, plus tournament-style expandable team scoreboards without a Medals column. See [match results](match-results.md). The backend is deployed with 125 passing tests. All 45 retained community matches were refreshed, followed by seven bounded outcome refinements; numeric totals, player profiles and aliases stayed unchanged. Web commits through fe8a676 are published and verified on desktop/mobile. The SGL team-ID preview/source is built and pushed through 01057b1. Historical team winners remain unknown when no actual game-team-ID mapping was captured. No in-progress recovery was added; a stable desktop release remains separate.
+
+
 The initial post-shutdown season is now displayed as **P2P**. Its `initial` identity, existing season intervals, observations and projections are unchanged; the rename is applied when season metadata is read, including previously persisted Initial season records. The backend update is deployed with existing roles/budget state preserved and 116 passing local tests. The redesigned web Leaderboards page keeps the user's pre-P2P top-100 CSV archive separate from these community results; the archive does not enter cloud match or identity storage.
 
 Team names and Multi-team Domination are implemented and verified against the automatic Erosion capture; see [scoreboard teams](scoreboard-teams.md). The service is deployed, and the dashboard team column is published through its existing Pages workflow. The separate SGL team preview is built; the running desktop/game were left open. The one already-collected pilot was queued under its existing identity; no recovery or stable desktop release was added.

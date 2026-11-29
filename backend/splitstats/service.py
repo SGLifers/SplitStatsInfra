@@ -263,6 +263,7 @@ class Service:
         return matches[0] if len(set(matches)) == 1 else None
 
     def _summary(self, mid, m, when):
+        from .outcomes import match_result
         correction = self.store.get("MAPCORRECTIONS#" + self.guild, mid) or {}
         display_map = correction.get("displayName") if correction.get("sourceMap") == m.get("map") else None
         if not display_map and m["mode"]["family"] == "arena_royale":
@@ -279,6 +280,7 @@ class Service:
             "clockStatus": m["clockStatus"],
             "completion": m["completion"],
             "sources": m["sources"],
+            "result": match_result(m),
             **({"scoreboard": m["scoreboardSummary"]} if "scoreboardSummary" in m else {}),
             "sortTime": (
                 timestamp(m.get("endedAt"))
@@ -375,6 +377,7 @@ class Service:
                 else:
                     participants[pid] = p
         all_players = set(old.get("indexedPlayers", [])) | set(participants)
+        summary["playerCount"] = sum(p.get("isBot") is False or bool(identities.get(p["id"])) for p in m["participants"] if p.get("isBot") is not True)
         scopes = set(old.get("indexedScopes", [])) | aggregate_scopes | mode_scopes
         # Persist dirty ownership before changing contributions; retry repairs interrupted work.
         self.store.put(

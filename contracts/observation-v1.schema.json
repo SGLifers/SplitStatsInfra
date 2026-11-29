@@ -373,6 +373,11 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 128
+              },
+              "gameTeamId": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31
               }
             }
           }
