@@ -282,6 +282,25 @@ class Service:
             "scope": m.get("scope", "community"),
         }
 
+    def _projection_player(self, participant, when, mid, scope):
+        """Provisional game-name statistics never establish a Discord identity."""
+        linked = self._resolve(participant, when, mid)
+        if linked or scope != "community" or participant.get("isBot") is not False:
+            return linked
+        ambiguous = participant.get("ambiguousName", False)
+        basis = ["match_participant", mid, participant["id"]] if ambiguous else ["game_name", name_key(participant["displayName"])]
+        pid = "unlinked_" + digest([self.guild, *basis])[:32]
+        if not self.store.get("PLAYERS#" + self.guild, pid):
+            self.store.put("PLAYERS#" + self.guild, pid, {
+                "playerId": pid, "displayName": participant["displayName"],
+                "identityStatus": "unlinked", "identityBasis": basis[0],
+            })
+        return pid
+
+    @staticmethod
+    def _identity_fields(profile):
+        return {"identityStatus": "unlinked", "identityBasis": profile["identityBasis"]} if profile.get("identityStatus") == "unlinked" else {}
+
     def _index(self, mid, m, received):
         scope = m.get("scope", "community")
         mode = m["mode"]["family"]
@@ -299,6 +318,7 @@ class Service:
         mode_scopes = {s + "~" + mode + "~" + rules for s in aggregate_scopes}
         summary["seasonId"] = season
         participants = {}
+        identities = {}
         for p in m["participants"]:
             observed_key = name_key(p["displayName"])
             previous = self.store.get("OBSERVEDNAMES#" + self.guild, observed_key)
@@ -319,7 +339,8 @@ class Service:
                 mid,
                 {"matchId": mid},
             )
-            pid = self._resolve(p, when, mid)
+            pid = self._projection_player(p, when, mid, scope)
+            identities[p["id"]] = pid
             if pid:
                 # Two same-account participants cannot silently double a match's totals.
                 if pid in participants:
@@ -369,6 +390,7 @@ class Service:
                         }
                     current = {
                         **summary,
+                        **self._identity_fields(self.store.get("PLAYERS#" + self.guild, pid) or {}),
                         "metrics": metrics,
                         "medals": p["medalCounts"],
                         "metricStatus": p["metricStatus"],
@@ -400,7 +422,8 @@ class Service:
                     "medals": p["medalCounts"],
                     "team": p.get("team"),
                     "medalsKnown": p["medalsKnown"],
-                    **({"playerId": pid} if (pid := self._resolve(p, when, mid)) and participants.get(pid) is p else {}),
+                    **({"playerId": pid, **self._identity_fields(self.store.get("PLAYERS#" + self.guild, pid) or {})}
+                       if (pid := identities[p["id"]]) and participants.get(pid) is p else {}),
                 }
                 for p in m["participants"]
                 if p.get("isBot") is not True
@@ -481,7 +504,7 @@ class Service:
             profile = self.store.get("PLAYERS#" + self.guild, pid)
             if not profile:
                 continue
-            t = {**t, "displayName": profile["displayName"]}
+            t = {**t, "displayName": profile["displayName"], **self._identity_fields(profile)}
             if t["coverage"].get("matches", 0) > 0:
                 totals.append(t)
         revision = digest(totals)[:20]
@@ -507,6 +530,7 @@ class Service:
                 {
                     "playerId": pid,
                     "displayName": profile["displayName"],
+                    **self._identity_fields(profile),
                     "totals": t or {"totals": {}, "coverage": {}},
                     "recent": recent,
                     "dataRevision": revision,
@@ -520,6 +544,7 @@ class Service:
                     {
                         "playerId": x["playerId"],
                         "displayName": x["displayName"],
+                        **self._identity_fields(x),
                         "value": x["totals"].get(metric),
                         "coveredMatches": x["coverage"].get(metric, 0),
                         "eligibleMatches": x["coverage"].get("matches", 0),
@@ -553,7 +578,7 @@ class Service:
             medals = []
             for code in sorted({code for row in totals for code, count in row.get("medals", {}).items() if count > 0}):
                 leaders = sorted(
-                    ({"playerId": row["playerId"], "displayName": row["displayName"], "value": row["medals"][code]}
+                    ({"playerId": row["playerId"], "displayName": row["displayName"], **self._identity_fields(row), "value": row["medals"][code]}
                      for row in totals if row.get("medals", {}).get(code, 0) > 0),
                     key=lambda row: (-row["value"], row["playerId"]),
                 )
@@ -584,7 +609,7 @@ class Service:
             scope,
             {
                 "players": [
-                    {"playerId": x["playerId"], "displayName": x["displayName"]}
+                    {"playerId": x["playerId"], "displayName": x["displayName"], **self._identity_fields(x)}
                     for x in totals
                 ]
             },

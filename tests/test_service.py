@@ -145,7 +145,10 @@ class ServiceTests(unittest.TestCase):
         v["participants"].append({"id": "p3", "displayName": "Alice", "isBot": False})
         self.add(v)
         pid = self.link()
-        self.assertEqual(self.s.public("leaderboards")["rows"], [])
+        rows = self.s.public("leaderboards")["rows"]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["identityBasis"] == "match_participant" for r in rows))
+        self.assertNotIn(pid, [r["playerId"] for r in rows])
         self.link("Alice", "777777", "collision")
         self.assertEqual(
             self.store.get("JOBS#guild", "collision")["status"], "rejected"
@@ -158,7 +161,10 @@ class ServiceTests(unittest.TestCase):
     def test_effective_interval_and_rename_preserve_profile(self):
         self.add(observation())
         pid = self.link(effectiveFrom="2026-11-27T00:00:00Z")
-        self.assertEqual(self.s.public("leaderboards")["rows"], [])
+        rows = self.s.public("leaderboards")["rows"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["identityStatus"], "unlinked")
+        self.assertNotEqual(rows[0]["playerId"], pid)
         self.link("Other Name", "123456", "other-alias")
         self.assertEqual(self.store.get("PLAYERS#guild", pid)["displayName"], "Alice")
 
@@ -264,6 +270,7 @@ class ServiceTests(unittest.TestCase):
     def test_backfill_batches_keep_public_snapshot_until_finished(self):
         for n in range(1, 13):
             self.add(observation(n))
+        before = self.s.public("leaderboards")
         self.s.submit_admin(
             {"action": "link", "discordId": "123456", "gameName": "Alice"},
             "admin",
@@ -271,7 +278,7 @@ class ServiceTests(unittest.TestCase):
         )
         self.s.process(self.queue.pop(0))
         self.assertEqual(self.store.get("JOBS#guild", "batch")["affectedMatches"], 8)
-        self.assertEqual(self.s.public("leaderboards")["rows"], [])
+        self.assertEqual(self.s.public("leaderboards"), before)
         self.drain()
         self.assertEqual(self.s.public("leaderboards")["rows"][0]["value"], 12)
         self.assertEqual(self.store.query("REBUILD#guild"), [])

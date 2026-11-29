@@ -58,7 +58,7 @@ class IdentityAndAdmin(unittest.TestCase):
     def test_full_steam_name_backfills_truncated_match_without_reupload(self):
         full = "cowchaser | discord.gg/sglifers"
         self.add("cowchaser | discord.")
-        self.assertEqual(len(self.service.public("players")["players"]), 0)
+        self.assertEqual(self.service.public("players")["players"][0]["identityStatus"], "unlinked")
         pid = self.link(full)
         self.assertEqual(
             self.service.public("players/" + pid)["totals"]["totals"]["matches"], 1
