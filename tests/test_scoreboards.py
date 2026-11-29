@@ -120,7 +120,7 @@ class NativeTests(unittest.TestCase):
 
     def test_map_mode_authority_and_ffa_conflicts_reject_enrichment(self):
         for mutate in [lambda b, n: n.update(map='Other map'),
-                       lambda b, n: b['mode'].update(family='domination'),
+                       lambda b, n: b['mode'].update(family='firecracker'),
                        lambda b, n: b.update(completion='incomplete'),
                        lambda b, n: n['scoreboard'].update(isFreeForAll=True)]:
             base = observation()

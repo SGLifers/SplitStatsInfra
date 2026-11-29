@@ -383,6 +383,8 @@ def consolidate(observations):
         known = values - {"unknown"}
         if field == "family" and known in ({"deathmatch", "tdm"}, {"deathmatch", "ffa"}):
             known.discard("deathmatch")
+        if field == "family" and known == {"domination", "multiteam_domination"}:
+            known.discard("domination")
         result["mode"][field] = next(iter(known)) if len(known) == 1 else "unknown"
     native = sources.get("scoreboard", {})
     if "scoreboardSummary" in native:
@@ -394,6 +396,10 @@ def consolidate(observations):
     for participant in seeds:
         p = dict(participant)
         p["metrics"] = {}
+        native_row = next((r for r in native.get("participants", []) if r["id"] == p["id"]), {})
+        if "teamIndex" in native_row:
+            p["team"] = native_row["team"]
+            p["teamIndex"] = native_row["teamIndex"]
         p["metricStatus"] = {}
         p["ambiguousName"] = names[name_key(p["displayName"])] > 1
         rows = [

@@ -18,6 +18,7 @@ EXPERIENCES = {
 MODE_LABELS = {
     "koth": "King of the Hill",
     "domination": "Domination",
+    "multiteam_domination": "Multi-team Domination",
     "takedown": "Takedown",
     "arena_royale": "Arena Royale",
     "firecracker": "Firecracker",

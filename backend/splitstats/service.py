@@ -447,6 +447,7 @@ class Service:
                     "metricStatus": p["metricStatus"],
                     "medals": p["medalCounts"],
                     "team": p.get("team"),
+                    **({"teamIndex":p["teamIndex"]} if "teamIndex" in p else {}),
                     "medalsKnown": p["medalsKnown"],
                     **({"playerId": pid, **self._identity_fields(self.store.get("PLAYERS#" + self.guild, pid) or {})}
                        if (pid := identities[p["id"]]) and participants.get(pid) is p else {}),

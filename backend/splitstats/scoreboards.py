@@ -36,9 +36,12 @@ def validate_scoreboard(value):
     require(isinstance(rows, list) and 1 <= len(rows) <= 64, "Invalid scoreboard roster.")
     ids = set()
     for row in rows:
-        require(isinstance(row, dict) and set(row) == {
+        required_row = {
             "rowId", "gameName", "isBot", "teamIndex", "cells"
-        }, "Invalid native scoreboard row.")
+        }
+        require(isinstance(row, dict) and required_row <= set(row) <= required_row | {"teamName"}, "Invalid native scoreboard row.")
+        if "teamName" in row:
+            label(row["teamName"])
         identifier(row["rowId"])
         require(row["rowId"] not in ids, "Duplicate scoreboard row.")
         ids.add(row["rowId"])
@@ -51,6 +54,8 @@ def validate_scoreboard(value):
         for cell in row["cells"]:
             require(isinstance(cell, str) and len(cell) <= 256
                     and not any(ord(c) < 32 for c in cell), "Invalid display value.")
+    for index in {r["teamIndex"] for r in rows}:
+        require(len({r.get("teamName") for r in rows if r["teamIndex"] == index}) == 1, "Inconsistent scoreboard team names.")
 
 
 def enrich(observation, base):
@@ -60,7 +65,7 @@ def enrich(observation, base):
 
     evidence = observation["scoreboard"]
     family = log_family(base)
-    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale", "multiteam_hotzone"},
+    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale", "multiteam_hotzone", "domination"},
             "Native scoreboard mode is not yet supported.", 409)
     require(base["completion"] == "complete" and base["sourceRole"] == "server"
             and not base.get("authorityLost"), "Scoreboard requires an authoritative completed match.", 409)
@@ -71,12 +76,14 @@ def enrich(observation, base):
     groups = {r["teamIndex"] for r in evidence["rows"]}
     if family == "deathmatch":
         family = "ffa" if ffa else "tdm" if len(groups) == 2 else "deathmatch"
+    if family == "domination" and not ffa and len(groups) > 2:
+        family = "multiteam_domination"
     require((family == "ffa") == ffa, "Scoreboard FFA flag conflicts with mode.", 409)
     labels = dict(LABELS)
     if family == "koth":
         # Unit remains explicitly unverified in the metric registry.
         labels["Hill Time"] = "objective.hill_time"
-    if family == "multiteam_hotzone":
+    if family in {"multiteam_hotzone", "domination", "multiteam_domination"}:
         labels["Captures"] = "objective.captures"
     counts = Counter(evidence["columns"])
     rows_by_name = {}
@@ -100,7 +107,8 @@ def enrich(observation, base):
             continue
         row = matches[0]
         participants.append({"id": participant["id"], "displayName": participant["displayName"],
-                             "isBot": row["isBot"], "metrics": metrics_for(row)})
+                             "isBot": row["isBot"], "metrics": metrics_for(row),
+                             **({"team":row.get("teamName", "Team " + str(row["teamIndex"])), "teamIndex":row["teamIndex"]} if not ffa else {})})
     # Arena outcomes omit player score rows and may never name a zero-medal
     # player. A validated native roster can establish an observed participant,
     # but cannot establish a Discord identity. Never bind ambiguous names.
@@ -111,7 +119,8 @@ def enrich(observation, base):
                 continue
             additional.append({"id": "scoreboard_" + digest(row["rowId"])[:24],
                                "displayName": row["gameName"], "isBot": row["isBot"]})
-            participants.append({**additional[-1], "metrics": metrics_for(row)})
+            participants.append({**additional[-1], "metrics": metrics_for(row),
+                                 **({"team":row.get("teamName", "Team " + str(row["teamIndex"])), "teamIndex":row["teamIndex"]} if not ffa else {})})
     result = copy.deepcopy(observation)
     result["participants"] = participants
     result["additionalParticipants"] = additional

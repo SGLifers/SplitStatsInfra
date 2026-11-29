@@ -368,6 +368,11 @@
                   "type": "string",
                   "maxLength": 256
                 }
+              },
+              "teamName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
               }
             }
           }
