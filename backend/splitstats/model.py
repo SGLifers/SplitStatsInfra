@@ -19,7 +19,7 @@ METRICS = {
     "combat.damage": ("Damage", "points"),
     "experience.xp": ("XP", "points"),
     "objective.captures": ("Captures", "count"),
-    "objective.hill_time": ("Hill time", "unverified"),
+    "objective.hill_time": ("Hill time (unit unverified)", "unverified"),
     "scoreboard.score": ("Score", "points"),
 }
 
@@ -111,6 +111,7 @@ def validate(value):
         "scope",
         "event",
         "ingestionKind",
+        "scoreboard",
     }
     require(not set(value) - allowed, "Unknown observation fields.")
     require(
@@ -211,6 +212,16 @@ def validate(value):
                 "Invalid video URL.",
             )
     participants = value.get("participants")
+    if "scoreboard" in value:
+        from .scoreboards import validate_scoreboard
+        require(value["source"] == "scoreboard" and participants == []
+                and mode == {"family": "unknown", "rulesScope": "unknown"}
+                and value["clockStatus"] == "unverified"
+                and value.get("startedAt") is None and value.get("endedAt") is None,
+                "Native scoreboard identities, mode and metrics are derived by the server.")
+        require(value["sourceRole"] == "server" and value["completion"] == "complete"
+                and not value.get("authorityLost"), "Invalid native scoreboard authority.")
+        validate_scoreboard(value["scoreboard"])
     require(
         isinstance(participants, list) and 0 <= len(participants) <= 64,
         "Invalid participants.",
@@ -338,6 +349,9 @@ def consolidate(observations):
     base = sources.get("game_log")
     if not base:
         return None
+    if "scoreboard" in sources and "scoreboard" in sources["scoreboard"]:
+        from .scoreboards import enrich
+        sources["scoreboard"] = enrich(sources["scoreboard"], base)
     result = json.loads(canonical(base))
     result["participants"] = []
     require(
@@ -365,7 +379,12 @@ def consolidate(observations):
             for v in sources.values()
         }
         known = values - {"unknown"}
+        if field == "family" and known in ({"deathmatch", "tdm"}, {"deathmatch", "ffa"}):
+            known.discard("deathmatch")
         result["mode"][field] = next(iter(known)) if len(known) == 1 else "unknown"
+    native = sources.get("scoreboard", {})
+    if "scoreboardSummary" in native:
+        result["scoreboardSummary"] = native["scoreboardSummary"]
     names = Counter(name_key(p["displayName"]) for p in base["participants"])
     for participant in base["participants"]:
         p = dict(participant)

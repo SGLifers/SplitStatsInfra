@@ -1,0 +1,100 @@
+"""Versioned native scoreboard evidence. Never infer metrics from raw scores."""
+
+import copy
+import re
+from collections import Counter
+
+PROFILE = "ue4ss-postgame-v1"
+# Only the P2P build exercised by the local capture pilots is interpreted.
+BUILDS = {"619e4753e2f68c721764a19afe61b01daee723beaa946ef94ec6bb4e0c7c5747"}
+LABELS = {"XP": "experience.xp", "Kills": "combat.kills",
+          "Damage": "combat.damage", "Deaths": "combat.deaths"}
+INTEGER = re.compile(r"(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)$")
+
+
+def validate_scoreboard(value):
+    from .model import require, identifier, label, timestamp
+
+    require(isinstance(value, dict) and set(value) == {
+        "profile", "gameBuild", "capturedAt", "isFreeForAll", "columns", "rows"
+    }, "Invalid native scoreboard fields.")
+    require(value["profile"] == PROFILE, "Unsupported scoreboard profile.")
+    require(isinstance(value["gameBuild"], str)
+            and value["gameBuild"].lower() in BUILDS, "Unverified scoreboard game build.")
+    require(timestamp(value["capturedAt"]) is not None, "Missing capture timestamp.")
+    require(type(value["isFreeForAll"]) is bool, "Invalid FFA flag.")
+    columns, rows = value["columns"], value["rows"]
+    require(isinstance(columns, list) and 1 <= len(columns) <= 32, "Invalid columns.")
+    for column in columns:
+        label(column)
+    require(isinstance(rows, list) and 1 <= len(rows) <= 64, "Invalid scoreboard roster.")
+    ids = set()
+    for row in rows:
+        require(isinstance(row, dict) and set(row) == {
+            "rowId", "gameName", "isBot", "teamIndex", "cells"
+        }, "Invalid native scoreboard row.")
+        identifier(row["rowId"])
+        require(row["rowId"] not in ids, "Duplicate scoreboard row.")
+        ids.add(row["rowId"])
+        label(row["gameName"])
+        require(type(row["isBot"]) is bool, "Invalid scoreboard bot flag.")
+        require(type(row["teamIndex"]) is int and 1 <= row["teamIndex"] <= 32,
+                "Invalid scoreboard group.")
+        require(isinstance(row["cells"], list) and len(columns) <= len(row["cells"]) <= 32,
+                "Invalid scoreboard cells.")
+        for cell in row["cells"]:
+            require(isinstance(cell, str) and len(cell) <= 256
+                    and not any(ord(c) < 32 for c in cell), "Invalid display value.")
+
+
+def enrich(observation, base):
+    """Bind only unique observed names to existing log participants, including bots."""
+    from .model import require, name_key
+    from .names import log_family
+
+    evidence = observation["scoreboard"]
+    family = log_family(base)
+    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown"},
+            "Native scoreboard mode is not yet supported.", 409)
+    require(base["completion"] == "complete" and base["sourceRole"] == "server"
+            and not base.get("authorityLost"), "Scoreboard requires an authoritative completed match.", 409)
+    require(base.get("map") == observation.get("map"), "Scoreboard map mismatch.", 409)
+    ffa = evidence["isFreeForAll"]
+    groups = {r["teamIndex"] for r in evidence["rows"]}
+    if family == "deathmatch":
+        family = "ffa" if ffa else "tdm" if len(groups) == 2 else "deathmatch"
+    require((family == "ffa") == ffa, "Scoreboard FFA flag conflicts with mode.", 409)
+    labels = dict(LABELS)
+    if family == "koth":
+        # Unit remains explicitly unverified in the metric registry.
+        labels["Hill Time"] = "objective.hill_time"
+    counts = Counter(evidence["columns"])
+    rows_by_name = {}
+    for row in evidence["rows"]:
+        rows_by_name.setdefault(name_key(row["gameName"]), []).append(row)
+    names = Counter(name_key(p["displayName"]) for p in base["participants"])
+    participants = []
+    for participant in base["participants"]:
+        key = name_key(participant["displayName"])
+        matches = rows_by_name.get(key, [])
+        if names[key] != 1 or len(matches) != 1:
+            continue
+        row = matches[0]
+        metrics = {}
+        for index, column in enumerate(evidence["columns"]):
+            if column not in labels or counts[column] != 1:
+                continue
+            text = row["cells"][index]
+            number = int(text.replace(",", "")) if INTEGER.fullmatch(text) else None
+            metrics[labels[column]] = number if number is not None and number <= 10**12 else None
+        participants.append({"id": participant["id"], "displayName": participant["displayName"],
+                             "isBot": row["isBot"], "metrics": metrics})
+    result = copy.deepcopy(observation)
+    result["participants"] = participants
+    result["mode"] = {"family": family, "rulesScope": "unknown"}
+    result["scoreboardSummary"] = {
+        "profile": PROFILE, "coveredPlayers": sum(p["isBot"] is False for p in participants),
+        "unlinkedRows": len(evidence["rows"]) - len(participants),
+        "unmappedColumns": [c for c in evidence["columns"] if c not in labels or counts[c] != 1],
+    }
+    return result

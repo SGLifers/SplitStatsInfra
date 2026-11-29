@@ -1,7 +1,11 @@
 {
   "schemaVersion": 1,
-  "serviceVersion": "0.1.0",
+  "serviceVersion": "0.2.0",
   "observationSchema": "observation-v1.schema.json",
   "publicBasePath": "/v1/stats",
-  "communityRecentMatchLimit": 10
+  "communityRecentMatchLimit": 10,
+  "scoreboardProfiles": [
+    "ue4ss-postgame-v1"
+  ],
+  "seasonSupport": true
 }

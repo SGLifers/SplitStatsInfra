@@ -48,6 +48,8 @@ class Api:
                     {
                         "service": "SplitStats",
                         "schemaVersions": [1],
+                        "scoreboardProfiles": ["ue4ss-postgame-v1"],
+                        "seasonSupport": True,
                         "enabled": self.service.enabled and not self.service.paused(),
                     },
                 )
@@ -113,7 +115,7 @@ class Api:
                 query = event.get("queryStringParameters") or {}
                 suffix = path[len("/v1/stats/") :]
                 if suffix.endswith("/matches"):
-                    require(not query, "Recent history has no pagination or filters.")
+                    require(set(query) <= {"season"}, "Recent history has no pagination or arbitrary filters.")
                 return reply(200, self.service.public(suffix, query), True)
             raw = event.get("body", "")
             require(
@@ -153,6 +155,7 @@ class Api:
                     "/v1/stats/admin/aliases",
                     "/v1/stats/admin/import",
                     "/v1/stats/admin/aliases/bulk",
+                    "/v1/stats/admin/seasons",
                 ),
                 "Not found.",
                 404,
@@ -167,6 +170,8 @@ class Api:
                 headers.get("authorization", ""),
                 admin=path.startswith("/v1/stats/admin/"),
             )
+            if path.endswith("/admin/seasons"):
+                return reply(200, self.service.start_season(body, actor))
             if path.endswith("/aliases/bulk"):
                 from .admin import prepare_links, bulk
 

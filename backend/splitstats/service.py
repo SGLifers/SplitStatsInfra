@@ -40,6 +40,43 @@ class Service:
     def now(self):
         return datetime.fromtimestamp(self.clock(), timezone.utc).isoformat()
 
+    def seasons(self):
+        records = dict(self.store.query("SEASONS#" + self.guild))
+        records.setdefault("initial", {"id": "initial", "label": "Initial season", "from": None, "to": None})
+        active = (self.store.get("CONTROL#SEASON#" + self.guild) or {"id": "initial"})["id"]
+        return {"active": active, "seasons": [{**v, "active": k == active} for k, v in sorted(records.items())]}
+
+    def start_season(self, body, actor):
+        self.available()
+        require(isinstance(body, dict) and set(body) == {"id", "label"}, "Invalid season.")
+        sid = identifier(body["id"])
+        label(body["label"], 80)
+        with self.store.lock(self.guild):
+            self.available()
+            current = self.seasons()
+            if current["active"] == sid:
+                existing = next(v for v in current["seasons"] if v["id"] == sid)
+                require(existing["label"] == body["label"], "Season identity conflict.", 409)
+                return current
+            require(sid not in {v["id"] for v in current["seasons"]}, "Season ID already used.", 409)
+            now = self.now()
+            previous = next(v for v in current["seasons"] if v["active"])
+            previous.pop("active", None)
+            previous["to"] = now
+            self.store.transact([
+                ("put", "SEASONS#" + self.guild, previous["id"], previous),
+                ("put", "SEASONS#" + self.guild, sid, {**body, "from": now, "to": None}),
+                ("put", "CONTROL#SEASON#" + self.guild, "META", {"id": sid}),
+                ("put", "AUDIT#" + self.guild, "season-" + sid, {"actor": actor, "request": body, "createdAt": now}),
+            ])
+        return self.seasons()
+
+    def _season_id(self, when):
+        matches = [s["id"] for s in self.seasons()["seasons"]
+                   if (not s["from"] or s["from"] <= when) and (not s["to"] or when < s["to"])]
+        require(len(matches) == 1, "Season interval is ambiguous.", 409)
+        return matches[0]
+
     def paused(self):
         return bool(
             (self.store.get("CONTROL#BUDGET") or {"paused": self.initial_paused}).get(
@@ -154,7 +191,25 @@ class Service:
             pk = "MATCHOBS#" + self.guild + "#" + mid
             self.store.put(pk, oid, value)
             try:
-                match = consolidate([v for _, v in self.store.query(pk)])
+                values = self.store.query(pk)
+                if value["source"] == "game_log":
+                    # An enrichment delivered first must not prevent its base log
+                    # from publishing if its mode/map turns out to be incompatible.
+                    for other_id, other in values:
+                        if other["source"] != "scoreboard" or "scoreboard" not in other:
+                            continue
+                        try:
+                            consolidate([value, other])
+                        except Problem as error:
+                            if error.status not in (400, 409):
+                                raise
+                            self.store.delete(pk, other_id)
+                            rejected = self.store.get(key, other_id)
+                            rejected.update(status="rejected", reason=str(error), processedAt=self.now())
+                            self.store.put(key, other_id, rejected)
+                            self.store.delete("PENDING#" + self.guild, other_id)
+                    values = self.store.query(pk)
+                match = consolidate([v for _, v in values])
                 if match is None:
                     receipt["status"] = "received"
                     receipt["reason"] = "Awaiting game-log observation."
@@ -218,6 +273,7 @@ class Service:
             "clockStatus": m["clockStatus"],
             "completion": m["completion"],
             "sources": m["sources"],
+            **({"scoreboard": m["scoreboardSummary"]} if "scoreboardSummary" in m else {}),
             "sortTime": (
                 timestamp(m.get("endedAt"))
                 if m["clockStatus"] == "verified" and m.get("endedAt")
@@ -238,6 +294,10 @@ class Service:
             if m["clockStatus"] == "verified" and m.get("endedAt")
             else summary["receivedAt"]
         )
+        season = (old.get("seasonId") or self._season_id(when)) if scope == "community" else None
+        aggregate_scopes = {scope} | ({"season#" + season} if season else set())
+        mode_scopes = {s + "~" + mode + "~" + rules for s in aggregate_scopes}
+        summary["seasonId"] = season
         participants = {}
         for p in m["participants"]:
             observed_key = name_key(p["displayName"])
@@ -267,7 +327,7 @@ class Service:
                 else:
                     participants[pid] = p
         all_players = set(old.get("indexedPlayers", [])) | set(participants)
-        scopes = set(old.get("indexedScopes", [])) | {scope, mode_scope}
+        scopes = set(old.get("indexedScopes", [])) | aggregate_scopes | mode_scopes
         # Persist dirty ownership before changing contributions; retry repairs interrupted work.
         self.store.put(
             "MATCHES#" + self.guild,
@@ -277,6 +337,7 @@ class Service:
                 "receivedAt": summary["receivedAt"],
                 "indexedPlayers": sorted(all_players),
                 "indexedScopes": sorted(scopes),
+                "seasonId": season,
             },
         )
         for scope_key in scopes:
@@ -290,7 +351,7 @@ class Service:
             p = participants.get(pid)
             for s in sorted(scopes):
                 current = None
-                if p and m["eligible"] and s in (scope, mode_scope):
+                if p and m["eligible"] and s in aggregate_scopes | mode_scopes:
                     metrics = {
                         "matches": 1,
                         **(
@@ -300,7 +361,7 @@ class Service:
                         ),
                         **{k: v for k, v in p["metrics"].items() if v is not None},
                     }
-                    if s == scope:
+                    if s in aggregate_scopes:
                         metrics = {
                             k: v
                             for k, v in metrics.items()
@@ -325,8 +386,8 @@ class Service:
                         ),
                     }
                 self._contribute(pid, s, mid, current)
-        old_mode = old.get("modeScope")
-        if old_mode and old_mode != mode_scope:
+        old_modes = set(old.get("modeScopes", [])) | ({old["modeScope"]} if old.get("modeScope") else set())
+        for old_mode in old_modes - mode_scopes:
             self.store.delete("MODEMATCHES#" + self.guild + "#" + old_mode, mid)
         if m["eligible"]:
             # Bot participants stay private; do not expose their rows in recent summaries.
@@ -342,17 +403,16 @@ class Service:
                 if p.get("isBot") is not True
                 and (p.get("isBot") is False or self._resolve(p, when, mid))
             ]
-            self.store.put(
-                "MODEMATCHES#" + self.guild + "#" + mode_scope,
-                mid,
-                {**summary, "players": detail},
-            )
+            for s in mode_scopes:
+                self.store.put("MODEMATCHES#" + self.guild + "#" + s, mid, {**summary, "players": detail})
         else:
-            self.store.delete("MODEMATCHES#" + self.guild + "#" + mode_scope, mid)
+            for s in mode_scopes:
+                self.store.delete("MODEMATCHES#" + self.guild + "#" + s, mid)
         if not self.store.query("REBUILD#" + self.guild):
             self._publish_dirty()
         record = self.store.get("MATCHES#" + self.guild, mid)
         record["modeScope"] = mode_scope
+        record["modeScopes"] = sorted(mode_scopes)
         self.store.put("MATCHES#" + self.guild, mid, record)
         if m.get("event"):
             e = m["event"]
@@ -667,6 +727,11 @@ class Service:
         q = query or {}
         scope = q.get("scope", "community")
         require(scope == "community" or re_match_scope(scope), "Invalid scope.")
+        if path == "seasons":
+            return self.seasons()
+        if q.get("season"):
+            require(scope == "community" and q["season"] in {s["id"] for s in self.seasons()["seasons"]}, "Unknown season.")
+            scope = "season#" + q["season"]
         if path == "metrics":
             modes = self.store.query("PUBLICMODES#" + self.guild)
             known = set()
@@ -760,7 +825,7 @@ class Service:
             metric = q.get("metric", "medals.total")
             require(metric in METRICS, "Unknown metric.")
             require(
-                set(q) <= {"scope", "mode", "rules", "metric", "cursor", "limit"},
+                set(q) <= {"scope", "season", "mode", "rules", "metric", "cursor", "limit"},
                 "Unsupported leaderboard filter.",
             )
             try:

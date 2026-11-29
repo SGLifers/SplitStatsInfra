@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "observationId": "a78e79733077e3196707bdf94e1ea411c31a6c400bd2677f14edf465977ac02e",
+  "matchKey": {
+    "collectorId": "collector",
+    "sourceGenerationId": "generation",
+    "matchStartOffset": 505
+  },
+  "source": "scoreboard",
+  "sourceRevision": 1,
+  "startedAt": null,
+  "endedAt": null,
+  "clockStatus": "unverified",
+  "completion": "complete",
+  "sourceRole": "server",
+  "mode": {
+    "family": "unknown",
+    "rulesScope": "unknown"
+  },
+  "map": "/Game/Maps/Abyss",
+  "participants": [],
+  "scoreboard": {
+    "profile": "ue4ss-postgame-v1",
+    "gameBuild": "619E4753E2F68C721764A19AFE61B01DAEE723BEAA946EF94EC6BB4E0C7C5747",
+    "capturedAt": "2026-11-29T00:54:50Z",
+    "isFreeForAll": false,
+    "columns": [
+      "XP",
+      "Kills",
+      "Damage",
+      "Deaths"
+    ],
+    "rows": [
+      {
+        "rowId": "row-0",
+        "gameName": "Rénée",
+        "isBot": false,
+        "teamIndex": 1,
+        "cells": [
+          "1,200",
+          "2",
+          "35",
+          "0"
+        ]
+      },
+      {
+        "rowId": "row-1",
+        "gameName": "Other",
+        "isBot": false,
+        "teamIndex": 1,
+        "cells": [
+          "1,200",
+          "2",
+          "35",
+          "0"
+        ]
+      }
+    ]
+  }
+}

@@ -23,6 +23,8 @@ MODE_LABELS = {
     "teabag_confirmed": "Teabag Confirmed",
     "splitball": "Splitball",
     "deathmatch": "Deathmatch (variant unknown)",
+    "tdm": "Team Deathmatch (variant unknown)",
+    "ffa": "FFA Deathmatch (variant unknown)",
     "unknown": "Unknown mode",
 }
 

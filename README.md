@@ -2,7 +2,7 @@
 
 Backend, contracts and AWS infrastructure for SplitGate Lifers statistics. [SGL](https://github.com/SGLifers/SGL) collects observations; this service stores, indexes and serves them; [SplitStatsWeb](https://github.com/SGLifers/SplitStatsWeb) renders the public dashboard and tournament archive. [SGL-Discord-Bot](https://github.com/SGLifers/SGL-Discord-Bot) forwards signed administrator commands.
 
-The initial statistics service is deployed in **us-west-2**. The [public dashboard](https://sglifers.github.io/SplitStatsWeb/) uses its API, and the SGL Discord application serves signed, administrator-only commands. See [the deployment record](docs/deployment-2026-11-28.md). Collection starts with game logs; scoreboard and memory extraction remain future collectors. Capture from a real Windows match still needs a host pilot.
+The statistics service is deployed in **us-west-2**. The [public dashboard](https://sglifers.github.io/SplitStatsWeb/) uses its API, and the SGL Discord application serves signed, administrator-only commands. See [the deployment record](docs/deployment-2026-11-28.md). Native postgame scoreboard enrichment supports TDM, FFA, KOTH and Takedown using the validated capture profile. See [scoreboard mappings, seasons and rollout](docs/native-scoreboards.md).
 
 ## Behavior
 
