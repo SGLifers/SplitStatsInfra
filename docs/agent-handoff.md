@@ -4,6 +4,8 @@ Updated 2026-11-28. The user authorized bringing the four private djcowchaser st
 
 ## Latest authorization and deployment
 
+The user requested Discord identity links for the manual P2P ranked snapshot. A reviewed operator update registered/reused 39 identities for 73 ranked rows and published their existing profile projections, with unchanged numeric totals and game-name aliases. Kr33d/wgrid93 were explicitly confirmed; the older Kr33d row and Ace 1/Persius/Walkn Weapn stay unlinked. See [ranked identities](ranked-identities.md). Frontend source is pushed as 5ff4f61; no backend runtime deployment was needed.
+
 The user authorized the new UTC Matches table, finish reasons, scores and winners, plus tournament-style expandable team scoreboards without a Medals column. See [match results](match-results.md). The backend is deployed with 125 passing tests. All 45 retained community matches were refreshed, followed by seven bounded outcome refinements; numeric totals, player profiles and aliases stayed unchanged. Web commits through fe8a676 are published and verified on desktop/mobile. The SGL team-ID preview/source is built and pushed through 01057b1. Historical team winners remain unknown when no actual game-team-ID mapping was captured. No in-progress recovery was added; a stable desktop release remains separate.
 
 
