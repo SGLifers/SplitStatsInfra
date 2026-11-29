@@ -42,7 +42,8 @@ class Service:
 
     def seasons(self):
         records = dict(self.store.query("SEASONS#" + self.guild))
-        records.setdefault("initial", {"id": "initial", "label": "Initial season", "from": None, "to": None})
+        records.setdefault("initial", {"id": "initial", "label": "P2P", "from": None, "to": None})
+        records["initial"] = {**records["initial"], "label": "P2P"}
         active = (self.store.get("CONTROL#SEASON#" + self.guild) or {"id": "initial"})["id"]
         return {"active": active, "seasons": [{**v, "active": k == active} for k, v in sorted(records.items())]}
 

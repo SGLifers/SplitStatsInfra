@@ -30,6 +30,16 @@ def native(base, ffa=False):
 
 
 class NativeTests(unittest.TestCase):
+    def test_initial_season_is_displayed_as_p2p_without_moving_its_history(self):
+        self.add(observation())
+        before = self.s.public('players/' + self.pid, {'season':'initial'})
+        self.store.put('SEASONS#guild','initial',{'id':'initial','label':'Initial season','from':None,'to':None})
+        seasons = self.s.public('seasons')
+        self.assertEqual(seasons['active'],'initial')
+        self.assertEqual(seasons['seasons'][0]['label'],'P2P')
+        self.assertEqual(self.s.public('players/' + self.pid, {'season':'initial'}),before)
+        self.assertEqual(self.store.get('SEASONS#guild','initial')['label'],'Initial season')
+
     def setUp(self):
         self.store = MemoryStore()
         self.queue = []
