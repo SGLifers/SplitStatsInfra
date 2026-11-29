@@ -120,3 +120,7 @@ The setup-guide Pages workflow failed because the new SGL repository has no conf
 Pilot on Windows with representative sanitized host logs: process/file identity, actual encoding/log grammar, timestamps, opt-out, interrupted capture, retries and authorization. Verify live AWS IAM, alarm/notification delivery, controlled budget pause/resume, DLQ handling and backup restoration, and complete browser visual/accessibility checks. These were not established by local tests or cross-compilation. No additional feature coding is currently planned for the initial log-first scope, but pilot findings may require fixes. Scoreboard/memory extraction remains a future feature.
 
 The original source review used SplitgateHost commit `29a2ae2c2ffd1cecb291dad8824cd536b45ae024`. SplitStats and SplitStatsScoreboardReader were unavailable, and the user accepted SplitgateHost as sufficient evidence. Backend architecture/source/cost documentation here is authoritative; the copies under SGL record the original planning session. No secrets, private game logs or real AWS credentials should be added to the handoff.
+# Multi-team Hotzone follow-up (2026-11-28)
+
+Multi-team Hotzone support is implemented and deployed, with a verified three-team automatic capture and public match enrichment. See [the validation and operator notes](multiteam-hotzone.md). SGL's separate Hotzone preview enables future native uploads; its running Arena preview was left untouched. No in-progress recovery or stable desktop release was added.
+
