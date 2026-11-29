@@ -11,6 +11,7 @@ class NameTests(unittest.TestCase):
         for raw, expected in {
             "/MAP_Ozone_Night/Ozone_Night_Main": "Ozone Night",
             "/MAP_Core/Core_Main": "Core",
+            "/MAP_Fracture/MultiTeam_Fracture": "Fracture",
             "/MAP_Hammerhead/Hammerhead_Main?listen": "Hammerhead",
             "/MAP_Simulation/SimulationAnomaly/SimulationAnomaly_Main": "Simulation Anomaly",
             "/MAP_Stadium/StadiumV2_Main": "Stadium V2",

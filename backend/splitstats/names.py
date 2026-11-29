@@ -10,6 +10,7 @@ EXPERIENCES = {
     "Firecracker": "firecracker",
     "GunGame": "gungame",
     "Hotzone": "hotzone",
+    "MultiteamHotzone": "multiteam_hotzone",
     "TeabagConfirmed": "teabag_confirmed",
     "Splitball": "splitball",
     "Deathmatch": "deathmatch",
@@ -22,6 +23,7 @@ MODE_LABELS = {
     "firecracker": "Firecracker",
     "gungame": "Gun Game",
     "hotzone": "Hotzone",
+    "multiteam_hotzone": "Multi-team Hotzone",
     "teabag_confirmed": "Teabag Confirmed",
     "splitball": "Splitball",
     "deathmatch": "Deathmatch (variant unknown)",
@@ -37,6 +39,7 @@ def map_label(value):
     name = value.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
     name = re.sub(r"^UEDPIE_\d+_", "", name).split(".", 1)[0]
     name = re.sub(r"^(?:MAP_|Map_)", "", name)
+    name = re.sub(r"^MultiTeam_", "", name)
     name = re.sub(r"_Main$", "", name)
     name = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
     name = re.sub(r"(?<=[A-Za-z])(?=\d)", " ", name)

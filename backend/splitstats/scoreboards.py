@@ -60,7 +60,7 @@ def enrich(observation, base):
 
     evidence = observation["scoreboard"]
     family = log_family(base)
-    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale"},
+    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale", "multiteam_hotzone"},
             "Native scoreboard mode is not yet supported.", 409)
     require(base["completion"] == "complete" and base["sourceRole"] == "server"
             and not base.get("authorityLost"), "Scoreboard requires an authoritative completed match.", 409)
@@ -76,6 +76,8 @@ def enrich(observation, base):
     if family == "koth":
         # Unit remains explicitly unverified in the metric registry.
         labels["Hill Time"] = "objective.hill_time"
+    if family == "multiteam_hotzone":
+        labels["Captures"] = "objective.captures"
     counts = Counter(evidence["columns"])
     rows_by_name = {}
     for row in evidence["rows"]:
