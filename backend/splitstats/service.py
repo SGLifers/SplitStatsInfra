@@ -262,12 +262,14 @@ class Service:
         return matches[0] if len(set(matches)) == 1 else None
 
     def _summary(self, mid, m, when):
+        correction = self.store.get("MAPCORRECTIONS#" + self.guild, mid) or {}
+        display_map = correction.get("displayName") if correction.get("sourceMap") == m.get("map") else None
         return {
             "id": mid,
             "mode": m["mode"]["family"],
             "modeLabel": MODE_LABELS.get(m["mode"]["family"], m["mode"]["family"]),
             "rulesScope": m["mode"]["rulesScope"],
-            "map": map_label(m.get("map")),
+            "map": display_map or map_label(m.get("map")),
             "endedAt": timestamp(m.get("endedAt")),
             "receivedAt": when,
             "clockStatus": m["clockStatus"],
@@ -281,6 +283,27 @@ class Service:
             ),
             "scope": m.get("scope", "community"),
         }
+
+    def correct_map(self, mid, display_name, expected_map, actor):
+        """Operator-reviewed label for one retained match; original evidence stays intact."""
+        self.available()
+        identifier(mid)
+        label(display_name, 128)
+        label(expected_map, 256)
+        label(actor, 256)
+        with self.store.lock(self.guild):
+            self.available()
+            record = self.store.get("MATCHES#" + self.guild, mid)
+            require(record is not None, "Match not found.", 404)
+            require(record["match"].get("map") == expected_map, "Recorded map changed; review again.", 409)
+            correction = {"displayName": display_name, "sourceMap": expected_map,
+                          "source": "host_report", "actor": actor, "reviewedAt": self.now()}
+            self.store.transact([
+                ("put", "MAPCORRECTIONS#" + self.guild, mid, correction),
+                ("put", "AUDIT#" + self.guild, "map-" + mid + "-" + digest([display_name, expected_map])[:16], correction),
+            ])
+            self._index(mid, record["match"], record["receivedAt"])
+            return {"matchId": mid, "map": display_name, "source": "host_report"}
 
     def _projection_player(self, participant, when, mid, scope):
         """Provisional game-name statistics never establish a Discord identity."""

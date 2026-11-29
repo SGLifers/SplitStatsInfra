@@ -64,6 +64,34 @@ class ProjectionNameTests(unittest.TestCase):
     add = test_service.ServiceTests.add
     link = test_service.ServiceTests.link
 
+    def test_map_correction_is_match_specific_audited_retryable_and_keeps_raw_evidence(self):
+        from splitstats.model import match_id
+        pid = self.link()
+        base = observation()
+        base['map'] = '/MAP_Creative_WetOcean/WetOcean_Main'
+        base['mode']['family'] = 'gungame'
+        self.add(base)
+        other = observation(2)
+        other['map'] = base['map']
+        self.add(other)
+        mid = match_id(base)
+        totals = self.s.public('players/' + pid)['totals']
+        for _ in range(2):
+            self.s.correct_map(mid, 'Forest of Fades', base['map'], 'reviewed-operator')
+        self.assertEqual(self.s.public('players/' + pid)['totals'], totals)
+        recent = {m['id']: m['map'] for m in self.s.public('matches')['matches']}
+        self.assertEqual(recent[mid], 'Forest of Fades')
+        self.assertEqual(recent[match_id(other)], 'Wet Ocean')
+        self.assertEqual(self.s.public('modes/community~gungame~unknown/matches')['matches'][0]['map'], 'Forest of Fades')
+        self.assertEqual(next(m for m in self.s.public('players/' + pid + '/matches')['matches'] if m['id'] == mid)['map'], 'Forest of Fades')
+        self.assertEqual(self.store.get('MATCHES#guild', mid)['match']['map'], base['map'])
+        self.assertEqual(self.store.get('MAPCORRECTIONS#guild', mid)['actor'], 'reviewed-operator')
+        with self.assertRaises(Problem):
+            self.s.correct_map(mid, 'Wrong map', '/MAP_Core/Core_Main', 'operator')
+        self.store.put('CONTROL#BUDGET', 'META', {'paused': True})
+        with self.assertRaises(Problem):
+            self.s.correct_map(mid, 'Wrong map', base['map'], 'operator')
+
     def test_reclassification_moves_mode_contributions_without_duplicates(self):
         pid = self.link()
         v = observation()
