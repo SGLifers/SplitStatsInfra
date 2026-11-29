@@ -2,10 +2,12 @@
 
 import json
 import os
+import time
 from splitstats.api import Api
 from splitstats.http import Authorizer
 from splitstats.service import Service
 from splitstats.store import AwsStore
+from splitstats.model import Problem
 
 _service = None
 _api = None
@@ -91,7 +93,20 @@ def worker(event, context):
 
                 deliver(message["event"], command_api)
             else:
-                service.process(message)
+                # The log and its scoreboard arrive independently and can share
+                # a guild index lease. Retry that transient contention here so
+                # normal enrichment does not wait a full SQS visibility period.
+                for attempt in range(6):
+                    try:
+                        service.process(message)
+                        break
+                    except Problem as error:
+                        delay = min(2 ** attempt, 8)
+                        if (error.status != 503 or str(error) != "Index is busy."
+                                or attempt == 5
+                                or (context is not None and context.get_remaining_time_in_millis() < (delay + 10) * 1000)):
+                            raise
+                        time.sleep(delay)
         except Exception:
             failures.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failures}

@@ -2,7 +2,8 @@
 
 Public GET routes need no sign-in. POST intake and admin routes require a verified SGL bearer session and configured guild host/admin policy. Discord interactions require the original Ed25519 signature and the configured guild/admin role. No development bypass exists in the Lambda handlers.
 
-- `GET /health`: identity, supported observation schemas, enabled state.
+- `GET /health`: identity, supported observation schemas, enabled state, supported native scoreboard profiles and season support.
+- `GET /v1/stats/seasons`: active season ID and season labels/time intervals. Initial season includes retained community history until an administrator starts another season.
 - `GET /v1/stats/metrics`: registered metric names, units and availability.
 - `GET /v1/stats/modes`: available mode/rules projection IDs.
 - `GET /v1/stats/leaderboards?mode=all&metric=medals.total`: rankings. A mode can be the ID returned by `/modes`; `scope` defaults to `community`. `limit` is 1–100; `cursor` is opaque, bound to filters/projection revision, and advances ranking rows only.
@@ -15,10 +16,15 @@ Public GET routes need no sign-in. POST intake and admin routes require a verifi
 - `GET /v1/stats/receipts/{id}`: authenticated submitting host only. Status is received/processing/published/needs_review/rejected.
 - `POST /v1/stats/admin/aliases`: admin-only action link/alias-add/alias-remove/resolve with discordId, gameName, optional effectiveFrom/effectiveTo and reason; Idempotency-Key is the durable admin request ID.
 - `POST /v1/stats/admin/import`: admin-only event-scoped observation intake with the same idempotency contract.
+- `POST /v1/stats/admin/seasons`: admin-only rollover with `{"id":"season-id","label":"Season label"}`. Repeating the active ID and label is idempotent; retired IDs cannot be reused. Existing matches keep their assigned season.
 - `GET /v1/stats/jobs/{id}`: admin-only job result.
 - `POST /v1/stats/discord/interactions`: guild-only signed `/stats` commands. Signed PING gets an immediate PONG. Authorized commands get a type-5 ephemeral deferred response only after durable enqueue; the worker edits the original private reply with the result. Invalid signatures/guilds/roles never enqueue.
 
 No arbitrary historical match-by-ID route or archive URLs are public. Enrichment must reuse the exact matchKey and participant IDs, increase sourceRevision for corrections, and never rewrite log rounds/medals. Cross-source contradictory metrics become unknown. Bot identities must be explicit; no name-based bot guessing occurs. Unverified log clock values can retain `sourceTimestampRaw` and null UTC timestamps; recent sorting then explicitly falls back to receipt time.
+
+Community metrics, modes, rankings, player profiles/search and recent-match routes accept `season=<id>`. Omitting it preserves all-community behavior. Recent-match endpoints still return at most ten entries and reject arbitrary history parameters; `season` is a filter, not pagination. Match season assignment uses a verified end timestamp when available, otherwise original receipt time. Later scoreboard enrichment, corrections and alias repairs retain that assignment.
+
+Schema-v1 observations may contain the additive `scoreboard` evidence profile `ue4ss-postgame-v1`. It is accepted only for the verified game build and supported complete host matches, with empty client participants, unknown mode/rules, unverified clock and null UTC times. The server binds unique native row names to a valid game-log observation for the same match and map, resolves reviewed Discord aliases, excludes bots, and maps supported labeled display values. Raw object paths and game identifiers are not part of this projection. See [native scoreboard interpretation](../docs/native-scoreboards.md) for bounds, supported columns and uncertainty handling. Public match summaries expose bounded coverage, rather than raw native rows or private diagnostics.
 
 Public projection responses contain `dataRevision` and `computedAt`. Rankings and profiles can briefly retain the previous snapshot while indexing; failed jobs remain recoverable through pending dispatch and operator diagnostics. API responses cache for 30 seconds. Public frontend configuration contains only the service URL, never bearer tokens or bot/AWS credentials.
 
