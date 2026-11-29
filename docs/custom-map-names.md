@@ -1,0 +1,11 @@
+# Custom map names
+
+Creative maps can share the same Unreal base world. The Forest of Fades Gun Game match reported by the host on November 28, 2026 used `/MAP_Creative_WetOcean/WetOcean_Main`, with a `MapContentDef=SystemFile|...|...` reference in its LoadMap log line. Wet Ocean is the base world, not a globally valid alias for Forest of Fades. The current desktop parser strips travel query parameters and therefore does not retain that custom-content reference.
+
+For one already-recorded match, `scripts/correct-map.py` previews/applies an operator-reviewed display label bound to the match ID and expected raw map path. It stores a private correction/audit record and rebuilds that match's projections through the existing replacement index. It does not rewrite immutable observations, associate other matches using that base world, change player metrics or move the season. Corrections are ignored if a later source revision changes the raw map path. Service-disabled/budget-paused checks and the guild index lock still apply.
+
+Automatic custom-title extraction remains pending. Retained UE4SS reflection diagnostics verify the game-state properties `MapData` and `MapContentDefinition` (the latter is `Online1047GameContentDefinition`). The next step is to inspect those live values on a known custom map, verify where the actual custom title resides, and only then capture the title/content identity once per match alongside the original world path. The base path must remain available for scoreboard world validation. Neither a globally substituted Wet Ocean label nor the spinner/announcement text proves which custom map actually ran.
+
+This investigation has not modified the running game or claimed a verified memory-title extraction.
+
+Backend `7a63117` is deployed in the existing enabled, unpaused stack after all 104 tests and CI passed. The operator preview verified the Gun Game match `33b1fdbc7499ceb4b53f8dee76118b69` and expected Wet Ocean path before applying the host-confirmed title **Forest of Fades**. The public Gun Game feed now returns that title with identical player rows. Original map evidence remains unchanged. Automatic memory title capture is still pending the diagnostic step above.

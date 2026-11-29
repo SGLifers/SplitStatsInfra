@@ -4,6 +4,8 @@ Updated 2026-11-28. The user authorized bringing the four private djcowchaser st
 
 ## Latest authorization and deployment
 
+Latest follow-up: public Unlinked labels were removed at the user's request; link status remains in the authenticated Admin view. Frontend `70682d5` versions the changed assets to avoid cached old modules against new HTML. Backend `7a63117` adds per-match reviewed map labels and corrected the host-confirmed Forest of Fades Gun Game without changing player rows. See [custom map investigation](custom-map-names.md). Automatic custom title extraction is not yet implemented: prior UE4SS diagnostics verify `GameState.MapData` and `MapContentDefinition`, but their live custom title fields still need inspection. The running game has not been modified.
+
 The user authorized unlinked human statistics in all public views, marked Unlinked. Backend `bf922c8` and frontend `2a5b0ea` are live. Twenty retained matches were reindexed without changing existing linked totals; a subsequent real match automatically populated new provisional profiles. See [unlinked players](unlinked-players.md) for namespace/collision rules, alias replacement, validation and rollout evidence. Discord identity resolution remains admin-reviewed; game-name totals do not prove a person's identity. No desktop release is needed.
 
 The user also authorized native postgame scoreboard integration and an initial season containing all collected community matches. The service and season dashboard are live; see [the native scoreboard rollout](deployment-native-scoreboards.md) for current implementation, live TDM pilot, retry fix and validation limits. Earlier log-only notes below describe historical stages rather than current feature scope.
