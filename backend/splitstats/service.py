@@ -386,8 +386,9 @@ class Service:
                         ),
                     }
                 self._contribute(pid, s, mid, current)
-        old_modes = set(old.get("modeScopes", [])) | ({old["modeScope"]} if old.get("modeScope") else set())
-        for old_mode in old_modes - mode_scopes:
+        recent_scopes = aggregate_scopes | mode_scopes
+        old_recent = set(old.get("indexedScopes", [])) | set(old.get("recentScopes", [])) | set(old.get("modeScopes", [])) | ({old["modeScope"]} if old.get("modeScope") else set())
+        for old_mode in old_recent - recent_scopes:
             self.store.delete("MODEMATCHES#" + self.guild + "#" + old_mode, mid)
         if m["eligible"]:
             # Bot participants stay private; do not expose their rows in recent summaries.
@@ -398,21 +399,24 @@ class Service:
                     "metricStatus": p["metricStatus"],
                     "medals": p["medalCounts"],
                     "team": p.get("team"),
+                    "medalsKnown": p["medalsKnown"],
+                    **({"playerId": pid} if (pid := self._resolve(p, when, mid)) and participants.get(pid) is p else {}),
                 }
                 for p in m["participants"]
                 if p.get("isBot") is not True
                 and (p.get("isBot") is False or self._resolve(p, when, mid))
             ]
-            for s in mode_scopes:
+            for s in recent_scopes:
                 self.store.put("MODEMATCHES#" + self.guild + "#" + s, mid, {**summary, "players": detail})
         else:
-            for s in mode_scopes:
+            for s in recent_scopes:
                 self.store.delete("MODEMATCHES#" + self.guild + "#" + s, mid)
         if not self.store.query("REBUILD#" + self.guild):
             self._publish_dirty()
         record = self.store.get("MATCHES#" + self.guild, mid)
         record["modeScope"] = mode_scope
         record["modeScopes"] = sorted(mode_scopes)
+        record["recentScopes"] = sorted(recent_scopes)
         self.store.put("MATCHES#" + self.guild, mid, record)
         if m.get("event"):
             e = m["event"]
@@ -545,6 +549,22 @@ class Service:
             "dataRevision": revision,
             "computedAt": computed,
         }
+        if scope == "community":
+            medals = []
+            for code in sorted({code for row in totals for code, count in row.get("medals", {}).items() if count > 0}):
+                leaders = sorted(
+                    ({"playerId": row["playerId"], "displayName": row["displayName"], "value": row["medals"][code]}
+                     for row in totals if row.get("medals", {}).get(code, 0) > 0),
+                    key=lambda row: (-row["value"], row["playerId"]),
+                )
+                previous, rank = None, 0
+                for index, row in enumerate(leaders):
+                    if row["value"] != previous:
+                        rank = index + 1
+                    row["rank"], previous = rank, row["value"]
+                medals.append({"key": code, "count": sum(row["value"] for row in leaders),
+                               "playerCount": len(leaders), "leaders": leaders[:10]})
+            document["medals"] = medals
         # Immutable complete-board snapshot; only its active pointer is public metadata.
         path = "projections/" + self.guild + "/" + digest(document) + ".json"
         self.store.archive(path, canonical(document))
@@ -729,6 +749,14 @@ class Service:
         require(scope == "community" or re_match_scope(scope), "Invalid scope.")
         if path == "seasons":
             return self.seasons()
+        if path == "medals":
+            require(not q, "Medals are all-time community totals and have no filters.")
+            ref = self.store.get("PUBLICMODES#" + self.guild, "community")
+            if not ref:
+                return {"medals": [], "scope": "community", "period": "all_time", "computedAt": None, "dataRevision": None}
+            doc = json.loads(self.store.read_archive(ref["path"]))
+            return {"medals": doc.get("medals", []), "scope": "community", "period": "all_time",
+                    "computedAt": doc["computedAt"], "dataRevision": doc["dataRevision"]}
         if q.get("season"):
             require(scope == "community" and q["season"] in {s["id"] for s in self.seasons()["seasons"]}, "Unknown season.")
             scope = "season#" + q["season"]
@@ -794,12 +822,14 @@ class Service:
                 }
             return {k: v for k, v in p.items() if k != "recent"}
         if (
-            path == "leaderboards"
+            path in ("leaderboards", "matches")
             or len(parts) == 3
             and parts[0] == "modes"
             and parts[2] == "matches"
         ):
-            mode = q.get("mode") if path == "leaderboards" else parts[1]
+            mode = q.get("mode") if path in ("leaderboards", "matches") else parts[1]
+            if path == "matches":
+                require(set(q) <= {"season", "mode"}, "Recent history has no pagination or arbitrary filters.")
             mode_scope = (
                 scope
                 if not mode or mode == "all"
@@ -814,6 +844,8 @@ class Service:
                 )
             )
             ref = self.store.get("PUBLICMODES#" + self.guild, mode_scope)
+            if not ref and path == "matches":
+                return {"matches": [], "computedAt": None, "dataRevision": None}
             require(ref, "No data for this scope.", 404)
             doc = json.loads(self.store.read_archive(ref["path"]))
             if path != "leaderboards":

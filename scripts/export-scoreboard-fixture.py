@@ -32,8 +32,9 @@ if __name__ == '__main__':
         drain()
     output = {'site-config.json': {'apiUrl': 'https://example.test/'}, 'seasons': service.public('seasons')}
     query = {'season': 'initial'}
-    for path in ('metrics', 'modes', 'leaderboards'):
+    for path in ('metrics', 'modes', 'leaderboards', 'matches'):
         output[path] = service.public(path, query)
+    output['medals'] = service.public('medals')
     for player in players:
         for suffix in ('', '/matches'):
             path = 'players/' + player + suffix

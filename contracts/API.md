@@ -6,6 +6,8 @@ Public GET routes need no sign-in. POST intake and admin routes require a verifi
 - `GET /v1/stats/seasons`: active season ID and season labels/time intervals. Initial season includes retained community history until an administrator starts another season.
 - `GET /v1/stats/metrics`: registered metric names, units and availability.
 - `GET /v1/stats/modes`: available mode/rules projection IDs.
+- `GET /v1/stats/matches?season=initial&mode=all`: newest ten community matches across modes, optionally filtered by season and mode projection ID. No cursor, arbitrary match-by-ID or historical pagination. Public rows exclude bots and include a public player ID only when the reviewed identity is unambiguous.
+- `GET /v1/stats/medals`: individual all-time community medal counts, participating linked-player counts and the top ten players per medal (with ties retaining their rank). Counts include all linked players, including those outside the top ten. There are no season, mode, player, team or match filters. Unknown/bot identities never contribute to these totals.
 - `GET /v1/stats/leaderboards?mode=all&metric=medals.total`: rankings. A mode can be the ID returned by `/modes`; `scope` defaults to `community`. `limit` is 1–100; `cursor` is opaque, bound to filters/projection revision, and advances ranking rows only.
 - `GET /v1/stats/players?prefix=...`: bounded name-prefix search.
 - `GET /v1/stats/players/{id}`: sanitized profile, totals and coverage.
