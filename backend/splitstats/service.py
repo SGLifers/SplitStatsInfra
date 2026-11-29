@@ -1,5 +1,6 @@
 """Durable intake and idempotent indexing. Public reads never query match archives."""
 
+from .player_names import match_only, profile_name
 import json
 import base64
 import time
@@ -424,7 +425,7 @@ class Service:
                         "metrics": metrics,
                         "medals": p["medalCounts"],
                         "metricStatus": p["metricStatus"],
-                        "displayName": p["displayName"],
+                        "displayName": profile_name(self.store.get('PLAYERS#'+self.guild,pid)) or p['displayName'],
                         "pair": (
                             [
                                 p["metrics"]["combat.kills"],
@@ -446,7 +447,7 @@ class Service:
             # Bot participants stay private; do not expose their rows in recent summaries.
             detail = [
                 {
-                    "displayName": p["displayName"],
+                    "displayName": profile_name(self.store.get('PLAYERS#'+self.guild, identities[p['id']])) if identities.get(p['id']) and not match_only(p['displayName']) else p['displayName'],
                     "metrics": p["metrics"],
                     "metricStatus": p["metricStatus"],
                     "medals": p["medalCounts"],
@@ -454,7 +455,7 @@ class Service:
                     **({"teamIndex":p["teamIndex"]} if "teamIndex" in p else {}),
                     "medalsKnown": p["medalsKnown"],
                     **({"playerId": pid, **self._identity_fields(self.store.get("PLAYERS#" + self.guild, pid) or {})}
-                       if (pid := identities[p["id"]]) and participants.get(pid) is p else {}),
+                       if (pid := identities[p["id"]]) and participants.get(pid) is p and not match_only(p['displayName']) else {}),
                 }
                 for p in m["participants"]
                 if p.get("isBot") is not True
@@ -535,15 +536,18 @@ class Service:
             profile = self.store.get("PLAYERS#" + self.guild, pid)
             if not profile:
                 continue
-            t = {**t, "displayName": profile["displayName"], **self._identity_fields(profile)}
+            t = {**t, "displayName": profile_name(profile), **self._identity_fields(profile)}
             if t["coverage"].get("matches", 0) > 0:
                 totals.append(t)
+        all_totals = totals
+        totals = [t for t in totals if not match_only(t['displayName'])]
         revision = digest(totals)[:20]
         computed = self.now()
         for pid in sorted(players):
             t = next((x for x in totals if x["playerId"] == pid), None)
             profile = self.store.get("PLAYERS#" + self.guild, pid)
-            if not profile:
+            if not profile or match_only(profile_name(profile)):
+                self.store.delete('PUBLICPLAYER#'+self.guild+'#'+pid, scope)
                 continue
             recent = sorted(
                 (
@@ -560,7 +564,7 @@ class Service:
                 scope,
                 {
                     "playerId": pid,
-                    "displayName": profile["displayName"],
+                    "displayName": profile_name(profile),
                     **self._identity_fields(profile),
                     "totals": t or {"totals": {}, "coverage": {}},
                     "recent": recent,
@@ -607,7 +611,7 @@ class Service:
         }
         if scope == "community":
             medals = []
-            for code in sorted({code for row in totals for code, count in row.get("medals", {}).items() if count > 0}):
+            for code in sorted({code for row in all_totals for code, count in row.get("medals", {}).items() if count > 0}):
                 leaders = sorted(
                     ({"playerId": row["playerId"], "displayName": row["displayName"], **self._identity_fields(row), "value": row["medals"][code]}
                      for row in totals if row.get("medals", {}).get(code, 0) > 0),
@@ -618,7 +622,7 @@ class Service:
                     if row["value"] != previous:
                         rank = index + 1
                     row["rank"], previous = rank, row["value"]
-                medals.append({"key": code, "count": sum(row["value"] for row in leaders),
+                medals.append({"key": code, "count": sum(row.get('medals', {}).get(code, 0) for row in all_totals),
                                "playerCount": len(leaders), "leaders": leaders[:10]})
             document["medals"] = medals
         # Immutable complete-board snapshot; only its active pointer is public metadata.
@@ -641,7 +645,7 @@ class Service:
             {
                 "players": [
                     {"playerId": x["playerId"], "displayName": x["displayName"], **self._identity_fields(x)}
-                    for x in totals
+                    for x in totals if not match_only(x['displayName'])
                 ]
             },
         )
@@ -854,7 +858,7 @@ class Service:
                 "players": [
                     p
                     for p in record["players"]
-                    if p["displayName"].casefold().startswith(prefix)
+                    if not match_only(p['displayName']) and p["displayName"].casefold().startswith(prefix)
                 ][:100]
             }
         if path == "tournaments":
@@ -868,7 +872,8 @@ class Service:
         if len(parts) in (2, 3) and parts[0] == "players":
             identifier(parts[1])
             p = self.store.get("PUBLICPLAYER#" + self.guild + "#" + parts[1], scope)
-            require(p, "Player not found.", 404)
+            private = self.store.get('PLAYERS#'+self.guild,parts[1])
+            require(p and not match_only(profile_name(private or p)), "Player not found.", 404)
             if len(parts) == 3:
                 require(parts[2] == "matches", "Not found.", 404)
                 return {

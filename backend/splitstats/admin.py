@@ -2,10 +2,13 @@
 
 from .identity import alias_names, check_alias, registrations
 from .model import Problem, digest, identifier, label, name_key, require
+from .player_names import match_only, steam_display_name, profile_name
 
 
-def review(service, after="", include_linked=False):
+def review(service, after="", include_linked=False, status=None):
     require(isinstance(after, str) and len(after) <= 256, "Invalid cursor.")
+    status = status or ("all" if include_linked else "unlinked")
+    require(status in {"all", "linked", "unlinked"}, "Invalid link filter.")
     known = registrations(service)
     rows, cursor = service.store.query_page("OBSERVEDNAMES#" + service.guild, after, 50)
     result = []
@@ -20,17 +23,37 @@ def review(service, after="", include_linked=False):
             and (not v.get("to") or row["lastSeen"] < v["to"])
         ]
         owners = sorted({v["discordId"] for v in matches})
-        if len(owners) == 1 and not row.get("ambiguous") and not include_linked:
+        eligible = not match_only(row['gameName'])
+        linked = eligible and len(owners) == 1 and not row.get('ambiguous')
+        if status == 'linked' and not linked or status == 'unlinked' and (linked or not eligible):
             continue
         result.append(
             {
                 **row,
+                "profileEligible": eligible,
+                "linked": linked,
                 "logName": row["gameName"][:20],
-                "linkedDiscordIds": owners,
+                "linkedDiscordIds": owners if eligible else [],
                 "registeredNames": sorted({v["spelling"] for v in matches}),
             }
         )
     return {"names": result, "nextCursor": cursor}
+
+
+def member_directory(service, auth, after='', search='', status='all'):
+    require(status in {'all','linked','unlinked'}, 'Invalid link filter.')
+    result = auth.members(after, search)
+    profiles = {p['discordId']:p for _,p in service.store.query('PLAYERS#'+service.guild) if p.get('discordId') and not match_only(profile_name(p))}
+    members = []
+    for member in result['members']:
+        profile = profiles.get(member['id'])
+        linked = profile is not None
+        if status == 'linked' and not linked or status == 'unlinked' and linked:
+            continue
+        aliases = [v['spelling'] for _,v in service.store.query('PLAYERALIASES#'+service.guild+'#'+profile['playerId']) if not v.get('to')] if profile else []
+        members.append({**member,'linked':linked,'profileId':profile['playerId'] if profile else None,
+                        'profileDisplayName':profile_name(profile) if profile else None,'registeredNames':sorted(set(aliases))})
+    return {'members':members,'nextCursor':result['nextCursor']}
 
 
 def prepare_links(body, auth):
@@ -51,6 +74,7 @@ def prepare_links(body, auth):
             "Invalid link row.",
         )
         label(link["gameName"])
+        require(not match_only(link["gameName"]), "Match-only names cannot be assigned a personal profile.")
         discord = link["discordId"]
         require(
             isinstance(discord, str) and discord.isdigit() and 5 <= len(discord) <= 24,
@@ -79,6 +103,7 @@ def bulk(service, links, actor, request_id, dry_run=False):
             **link,
             "index": index,
             "logName": alias_names(link["gameName"])[-1],
+            "profileDisplayName": steam_display_name(link['gameName']),
             "valid": True,
         }
         try:

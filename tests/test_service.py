@@ -166,7 +166,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(rows[0]["identityStatus"], "unlinked")
         self.assertNotEqual(rows[0]["playerId"], pid)
         self.link("Other Name", "123456", "other-alias")
-        self.assertEqual(self.store.get("PLAYERS#guild", pid)["displayName"], "Alice")
+        self.assertEqual(self.store.get("PLAYERS#guild", pid)["displayName"], "Other Name")
 
     def test_retry_after_partial_index_failure_repairs_without_double_count(self):
         pid = self.link()

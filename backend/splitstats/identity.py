@@ -1,6 +1,7 @@
 """Reviewed name registration, including the game's 20-character log spelling."""
 
 from .model import digest, label, name_key, require, timestamp
+from .player_names import steam_display_name, match_only
 
 
 def alias_names(value):
@@ -36,6 +37,7 @@ def registrations(service):
 
 
 def check_alias(service, game_name, discord, start=None, end=None, known=None):
+    require(not match_only(game_name), "Match-only names cannot be assigned a personal profile.")
     keys = {name_key(v) for v in alias_names(game_name)}
     for other in registrations(service) if known is None else known:
         if other["discordId"] == discord or not overlaps(start, end, other):
@@ -119,9 +121,8 @@ def alias_operations(service, body, pid, jid, created):
             {
                 "playerId": pid,
                 "discordId": body["discordId"],
-                "displayName": body.get(
-                    "displayName", profile.get("displayName", body["gameName"])
-                ),
+                "steamName": body["gameName"],
+                "displayName": steam_display_name(body["gameName"]),
             },
         )
     )

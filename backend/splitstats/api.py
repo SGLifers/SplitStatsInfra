@@ -65,7 +65,7 @@ class Api:
                     from .admin import review
 
                     require(
-                        set(query) <= {"after", "includeLinked"},
+                        set(query) <= {"after", "includeLinked", "status"},
                         "Invalid review filters.",
                     )
                     return reply(
@@ -74,16 +74,18 @@ class Api:
                             self.service,
                             query.get("after", ""),
                             query.get("includeLinked") == "1",
+                            query.get("status"),
                         ),
                     )
                 if path == "/v1/stats/admin/members":
+                    from .admin import member_directory
                     require(
-                        set(query) <= {"after", "search"}, "Invalid directory filters."
+                        set(query) <= {"after", "search", "status"}, "Invalid directory filters."
                     )
                     return reply(
                         200,
-                        self.auth.members(
-                            query.get("after", ""), query.get("search", "")
+                        member_directory(self.service, self.auth,
+                            query.get("after", ""), query.get("search", ""), query.get("status", "all")
                         ),
                     )
                 if path.startswith("/v1/stats/admin/batches/"):
