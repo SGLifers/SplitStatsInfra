@@ -4,6 +4,8 @@ Updated 2026-11-28. The user authorized bringing the four private djcowchaser st
 
 ## Latest authorization and deployment
 
+The user also authorized native postgame scoreboard integration and an initial season containing all collected community matches. The service and season dashboard are live; see [the native scoreboard rollout](deployment-native-scoreboards.md) for current implementation, live TDM pilot, retry fix and validation limits. Earlier log-only notes below describe historical stages rather than current feature scope.
+
 The user subsequently authorized deployment on 2026-11-28. The production stats service, existing sharing-budget update and bot integration are deployed in us-west-2. The public dashboard is connected. Discord validated the signed direct callback, and the user confirmed a real `/stats aliases` command returned a private response. See [the deployment record](deployment-2026-11-28.md) for current state. A desktop 0.6.2 release connects the production endpoint; verify its release status through GitHub rather than inferring it from a local build.
 
 The repository-delivery restrictions below describe the earlier source migration, not a prohibition on this later authorized deployment. No real game observations or identity aliases were fabricated for validation. A Windows match-capture pilot and reviewed member mappings remain rollout tasks.
