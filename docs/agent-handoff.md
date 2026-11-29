@@ -4,6 +4,8 @@ Updated 2026-11-28. The user authorized bringing the four private djcowchaser st
 
 ## Latest authorization and deployment
 
+The user authorized unlinked human statistics in all public views, marked Unlinked. Backend `bf922c8` and frontend `2a5b0ea` are live. Twenty retained matches were reindexed without changing existing linked totals; a subsequent real match automatically populated new provisional profiles. See [unlinked players](unlinked-players.md) for namespace/collision rules, alias replacement, validation and rollout evidence. Discord identity resolution remains admin-reviewed; game-name totals do not prove a person's identity. No desktop release is needed.
+
 The user also authorized native postgame scoreboard integration and an initial season containing all collected community matches. The service and season dashboard are live; see [the native scoreboard rollout](deployment-native-scoreboards.md) for current implementation, live TDM pilot, retry fix and validation limits. Earlier log-only notes below describe historical stages rather than current feature scope.
 
 The user subsequently authorized deployment on 2026-11-28. The production stats service, existing sharing-budget update and bot integration are deployed in us-west-2. The public dashboard is connected. Discord validated the signed direct callback, and the user confirmed a real `/stats aliases` command returned a private response. See [the deployment record](deployment-2026-11-28.md) for current state. A desktop 0.6.2 release connects the production endpoint; verify its release status through GitHub rather than inferring it from a local build.
