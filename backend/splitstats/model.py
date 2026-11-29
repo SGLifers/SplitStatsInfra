@@ -364,8 +364,10 @@ def consolidate(observations):
         409,
     )
     base_ids = {p["id"] for p in base["participants"]}
+    additional = sources.get("scoreboard", {}).get("additionalParticipants", [])
+    derived_ids = {p["id"] for p in additional}
     require(
-        all({p["id"] for p in v["participants"]} <= base_ids for v in sources.values()),
+        all({p["id"] for p in v["participants"]} <= base_ids | (derived_ids if v["source"] == "scoreboard" else set()) for v in sources.values()),
         "Unknown enrichment participant.",
         409,
     )
@@ -385,8 +387,11 @@ def consolidate(observations):
     native = sources.get("scoreboard", {})
     if "scoreboardSummary" in native:
         result["scoreboardSummary"] = native["scoreboardSummary"]
-    names = Counter(name_key(p["displayName"]) for p in base["participants"])
-    for participant in base["participants"]:
+    if "arena" in native:
+        result["arena"] = native["arena"]
+    seeds = base["participants"] + additional
+    names = Counter(name_key(p["displayName"]) for p in seeds)
+    for participant in seeds:
         p = dict(participant)
         p["metrics"] = {}
         p["metricStatus"] = {}
@@ -418,7 +423,7 @@ def consolidate(observations):
             elif len(values) > 1:
                 p["metrics"][key] = None
                 p["metricStatus"][key] = "conflicted"
-        p["medalsKnown"] = not any(
+        p["medalsKnown"] = p["id"] in base_ids and not any(
             m.get("participantId") is None
             and m.get("displayName") is not None
             and name_key(m["displayName"]) == name_key(p["displayName"])
@@ -435,13 +440,17 @@ def consolidate(observations):
     result["sources"] = sorted(sources)
     outcomes = base.get("rounds", [])
     valid_outcomes = bool(outcomes) and all(
-        r.get("outcome") in ("Experience.Outcome.Winner", "Experience.Outcome.Draw")
+        (log_family(base) == "arena_royale" and "Hangman" in base.get("modeEvidence", [])
+         and not r.get("scores") and r.get("outcome") == "Experience.Outcome.Winner"
+         and r.get("reason") == "Experience.OutcomeReason.Takedown.TeamWipe"
+         and bool(r.get("winners")) and all(re.fullmatch(r"Team_[0-9]{1,2}", w) for w in r["winners"]))
+        or (r.get("outcome") in ("Experience.Outcome.Winner", "Experience.Outcome.Draw")
         and r.get("scores")
         and (
             r["outcome"].endswith("Draw")
             or r.get("winners")
             and all(w in {s["label"] for s in r["scores"]} for w in r["winners"])
-        )
+        ))
         for r in outcomes
     )
     result["eligible"] = (

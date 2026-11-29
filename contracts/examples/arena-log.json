@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "observationId": "91062a6f0a12625da2fafe62ef3a061915cf33c757f47ec2885f147d15bbbfa5",
+  "matchKey": {
+    "collectorId": "collector",
+    "sourceGenerationId": "generation",
+    "matchStartOffset": 202
+  },
+  "source": "game_log",
+  "sourceRevision": 1,
+  "startedAt": null,
+  "endedAt": null,
+  "clockStatus": "unverified",
+  "sourceTimestampRaw": "2026.11.28-23.30.00:000",
+  "completion": "complete",
+  "sourceRole": "server",
+  "mode": {
+    "family": "arena_royale",
+    "rulesScope": "unknown"
+  },
+  "modeEvidence": [
+    "Hangman"
+  ],
+  "map": "/MAP_HangmanR3/HangmanR3_Main",
+  "participants": [
+    {
+      "id": "p777fafc6327bee9b4614d6ed",
+      "displayName": "Rénée",
+      "isBot": null
+    }
+  ],
+  "rounds": [
+    {
+      "ordinal": 1,
+      "winners": [
+        "Team_5"
+      ],
+      "scores": [],
+      "outcome": "Experience.Outcome.Winner",
+      "reason": "Experience.OutcomeReason.Takedown.TeamWipe"
+    }
+  ],
+  "medals": [
+    {
+      "position": 373,
+      "code": "MD_Hangman_Top3",
+      "displayName": "Rénée",
+      "participantId": "p777fafc6327bee9b4614d6ed"
+    }
+  ],
+  "finishReason": "postgame",
+  "authorityLost": false
+}

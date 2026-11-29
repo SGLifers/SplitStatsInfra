@@ -15,9 +15,15 @@ INTEGER = re.compile(r"(?:0|[1-9][0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)$")
 def validate_scoreboard(value):
     from .model import require, identifier, label, timestamp
 
-    require(isinstance(value, dict) and set(value) == {
+    required = {
         "profile", "gameBuild", "capturedAt", "isFreeForAll", "columns", "rows"
-    }, "Invalid native scoreboard fields.")
+    }
+    require(isinstance(value, dict) and required <= set(value) <= required | {"arena"}, "Invalid native scoreboard fields.")
+    if "arena" in value:
+        arena = value["arena"]
+        require(isinstance(arena, dict) and set(arena) == {"name", "source"}, "Invalid arena metadata.")
+        label(arena["name"])
+        require(arena["source"] in ("voted_zone", "current_zone"), "Invalid arena source.")
     require(value["profile"] == PROFILE, "Unsupported scoreboard profile.")
     require(isinstance(value["gameBuild"], str)
             and value["gameBuild"].lower() in BUILDS, "Unverified scoreboard game build.")
@@ -49,16 +55,18 @@ def validate_scoreboard(value):
 
 def enrich(observation, base):
     """Bind only unique observed names to existing log participants, including bots."""
-    from .model import require, name_key
+    from .model import require, name_key, digest
     from .names import log_family
 
     evidence = observation["scoreboard"]
     family = log_family(base)
-    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown"},
+    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale"},
             "Native scoreboard mode is not yet supported.", 409)
     require(base["completion"] == "complete" and base["sourceRole"] == "server"
             and not base.get("authorityLost"), "Scoreboard requires an authoritative completed match.", 409)
     require(base.get("map") == observation.get("map"), "Scoreboard map mismatch.", 409)
+    if family == "arena_royale":
+        require((base.get("map") or "").startswith("/MAP_Hangman"), "Arena scoreboard requires an Arena Royale world.", 409)
     ffa = evidence["isFreeForAll"]
     groups = {r["teamIndex"] for r in evidence["rows"]}
     if family == "deathmatch":
@@ -74,12 +82,7 @@ def enrich(observation, base):
         rows_by_name.setdefault(name_key(row["gameName"]), []).append(row)
     names = Counter(name_key(p["displayName"]) for p in base["participants"])
     participants = []
-    for participant in base["participants"]:
-        key = name_key(participant["displayName"])
-        matches = rows_by_name.get(key, [])
-        if names[key] != 1 or len(matches) != 1:
-            continue
-        row = matches[0]
+    def metrics_for(row):
         metrics = {}
         for index, column in enumerate(evidence["columns"]):
             if column not in labels or counts[column] != 1:
@@ -87,11 +90,34 @@ def enrich(observation, base):
             text = row["cells"][index]
             number = int(text.replace(",", "")) if INTEGER.fullmatch(text) else None
             metrics[labels[column]] = number if number is not None and number <= 10**12 else None
+        return metrics
+    for participant in base["participants"]:
+        key = name_key(participant["displayName"])
+        matches = rows_by_name.get(key, [])
+        if names[key] != 1 or len(matches) != 1:
+            continue
+        row = matches[0]
         participants.append({"id": participant["id"], "displayName": participant["displayName"],
-                             "isBot": row["isBot"], "metrics": metrics})
+                             "isBot": row["isBot"], "metrics": metrics_for(row)})
+    # Arena outcomes omit player score rows and may never name a zero-medal
+    # player. A validated native roster can establish an observed participant,
+    # but cannot establish a Discord identity. Never bind ambiguous names.
+    additional = []
+    if family == "arena_royale":
+        for row in evidence["rows"]:
+            if name_key(row["gameName"]) in names:
+                continue
+            additional.append({"id": "scoreboard_" + digest(row["rowId"])[:24],
+                               "displayName": row["gameName"], "isBot": row["isBot"]})
+            participants.append({**additional[-1], "metrics": metrics_for(row)})
     result = copy.deepcopy(observation)
     result["participants"] = participants
+    result["additionalParticipants"] = additional
     result["mode"] = {"family": family, "rulesScope": "unknown"}
+    if "arena" in evidence:
+        require(family == "arena_royale", "Arena metadata requires Arena Royale.", 409)
+        require((base.get("map") or "").startswith("/MAP_Hangman"), "Arena metadata requires an Arena Royale world.", 409)
+        result["arena"] = copy.deepcopy(evidence["arena"])
     result["scoreboardSummary"] = {
         "profile": PROFILE, "coveredPlayers": sum(p["isBot"] is False for p in participants),
         "unlinkedRows": len(evidence["rows"]) - len(participants),

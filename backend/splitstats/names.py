@@ -6,6 +6,7 @@ EXPERIENCES = {
     "KOTH": "koth",
     "Domination": "domination",
     "Takedown": "takedown",
+    "Hangman": "arena_royale",
     "Firecracker": "firecracker",
     "GunGame": "gungame",
     "Hotzone": "hotzone",
@@ -17,6 +18,7 @@ MODE_LABELS = {
     "koth": "King of the Hill",
     "domination": "Domination",
     "takedown": "Takedown",
+    "arena_royale": "Arena Royale",
     "firecracker": "Firecracker",
     "gungame": "Gun Game",
     "hotzone": "Hotzone",
@@ -50,13 +52,13 @@ def log_family(value):
     }
     # Generic Deathmatch implements several modes. Takedown has an explicit
     # outcome namespace and objective medal, including in older observations.
-    if any(
+    if "arena_royale" not in families and (any(
         r.get("reason", "").startswith("Experience.OutcomeReason.Takedown.")
         for r in value.get("rounds", [])
-    ) or any(m["code"] == "MD_Takedown_TeamWipe" for m in value.get("medals", [])):
+    ) or any(m["code"] == "MD_Takedown_TeamWipe" for m in value.get("medals", []))):
         families.add("takedown")
     declared = value["mode"]["family"]
-    if declared != "unknown":
+    if declared != "unknown" and not (declared == "takedown" and "arena_royale" in families):
         families.add(declared)
     if len(families) > 1:
         families.discard("deathmatch")

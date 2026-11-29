@@ -264,6 +264,9 @@ class Service:
     def _summary(self, mid, m, when):
         correction = self.store.get("MAPCORRECTIONS#" + self.guild, mid) or {}
         display_map = correction.get("displayName") if correction.get("sourceMap") == m.get("map") else None
+        if not display_map and m["mode"]["family"] == "arena_royale":
+            name = m.get("arena", {}).get("name")
+            display_map = (name.title() if name.isupper() else name) if name else "Arena unknown"
         return {
             "id": mid,
             "mode": m["mode"]["family"],

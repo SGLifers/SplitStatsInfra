@@ -371,6 +371,27 @@
               }
             }
           }
+        },
+        "arena": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "source": {
+              "enum": [
+                "voted_zone",
+                "current_zone"
+              ]
+            }
+          }
         }
       }
     }
