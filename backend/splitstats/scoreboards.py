@@ -110,6 +110,19 @@ def enrich(observation, base):
     if family in {"multiteam_hotzone", "domination", "multiteam_domination"}:
         labels["Captures"] = "objective.captures"
     counts = Counter(evidence["columns"])
+    royale_winner = None
+    rounds = base.get("rounds", [])
+    if family == "arena_royale" and "Hangman" in base.get("modeEvidence", []) and len(rounds) == 1:
+        final = rounds[0]
+        winners = final.get("winners", [])
+        if (final.get("ordinal") == 1 and final.get("outcome") == "Experience.Outcome.Winner"
+                and final.get("reason") == "Experience.OutcomeReason.Takedown.TeamWipe"
+                and len(winners) == 1 and re.fullmatch(r"Team_[0-9]{1,2}", winners[0])):
+            team_id = int(winners[0][5:])
+            # Display order and names do not identify game teams. Require the
+            # actual winning game ID to occur in this validated native roster.
+            if team_id in {row.get("gameTeamId") for row in evidence["rows"]}:
+                royale_winner = team_id
     rows_by_name = {}
     for row in evidence["rows"]:
         rows_by_name.setdefault(name_key(row["gameName"]), []).append(row)
@@ -123,6 +136,8 @@ def enrich(observation, base):
             text = row["cells"][index]
             number = int(text.replace(",", "")) if INTEGER.fullmatch(text) else None
             metrics[labels[column]] = number if number is not None and number <= 10**12 else None
+        if royale_winner is not None and "gameTeamId" in row:
+            metrics["royale.wins"] = int(row["gameTeamId"] == royale_winner)
         return metrics
     for participant in base["participants"]:
         key = name_key(participant["displayName"])

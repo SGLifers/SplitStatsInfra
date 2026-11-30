@@ -21,6 +21,7 @@ METRICS = {
     "objective.captures": ("Captures", "count"),
     "objective.hill_time": ("Hill time (seconds)", "seconds"),
     "scoreboard.score": ("Score", "points"),
+    "royale.wins": ("Royale wins", "count"),
 }
 
 
@@ -243,7 +244,7 @@ def validate(value):
         require(isinstance(metrics, dict) and len(metrics) <= 32, "Invalid metrics.")
         for metric, number in metrics.items():
             require(
-                metric in METRICS and metric not in ("matches", "medals.total"),
+                metric in METRICS and metric not in ("matches", "medals.total", "royale.wins"),
                 "Unknown source metric.",
             )
             require(
