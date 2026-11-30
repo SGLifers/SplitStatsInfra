@@ -149,6 +149,7 @@ def enrich(observation, base):
     result["participants"] = participants
     result["additionalParticipants"] = additional
     result["mode"] = {"family": family, "rulesScope": "unknown"}
+    result["modeFamily"] = family
     result["scoreboardIsFreeForAll"] = ffa
     if "modeName" in evidence:
         mode_id, mode_name = memory_mode(evidence["modeName"], family, ffa, len(groups))

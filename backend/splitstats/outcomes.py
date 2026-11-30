@@ -4,12 +4,42 @@ import re
 TEAM = re.compile(r'Team_([0-9]{1,2})$')
 
 
+def round_results(match):
+    names = match.get('scoreboardTeamNames', {})
+    results = []
+    for round_ in match.get('rounds', []):
+        winners = round_.get('winners', [])
+        team = bool(winners) and all(TEAM.fullmatch(w) for w in winners)
+        if not winners:
+            team = match.get('scoreboardIsFreeForAll') is not True
+        kind = 'team' if team else 'player'
+        scores = {}
+        conflicts = set()
+        for row in round_.get('scores', []):
+            if row['kind'] != kind:
+                continue
+            key = row['label']
+            if key in scores and scores[key] != row['value']:
+                conflicts.add(key)
+            scores[key] = row['value']
+        ordered = sorted(scores, key=lambda key: (int(TEAM.fullmatch(key).group(1)) if TEAM.fullmatch(key) else 100, key))
+        draw = round_.get('outcome') == 'Experience.Outcome.Draw'
+        known = not team or all(names.get(w) for w in winners)
+        winner = ' / '.join(dict.fromkeys(names[w] if team else w for w in winners)) if winners and known and not draw else None
+        results.append({'ordinal':round_['ordinal'], 'winner':winner, 'winnerKind':kind, 'draw':draw,
+                        'endedReason':round_.get('reason'), 'scoreKind':'round_points',
+                        'scores':[] if conflicts else [{'name':names.get(key) if team else key,'value':scores[key]} for key in ordered]})
+    return results
+
+
 def match_result(match):
     result = {'scores': [], 'scoreKind': None, 'winner': None, 'winnerKind': None,
               'draw': False, 'endedReason': None}
     rounds = match.get('rounds', [])
     if not match.get('eligible') or not rounds:
         return result
+    if len(rounds) > 1:
+        result['rounds'] = round_results(match)
     last = rounds[-1]
     result['endedReason'] = last.get('reason') or None
     result['draw'] = last.get('outcome') == 'Experience.Outcome.Draw'
@@ -27,7 +57,7 @@ def match_result(match):
             values[key] = row['value']
         return values
 
-    family = match['mode']['family']
+    family = match.get('modeFamily', match['mode']['family'])
     if family == 'takedown' and len(rounds) > 1:
         totals = {}
         teams = None

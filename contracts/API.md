@@ -32,6 +32,8 @@ Schema-v1 observations may contain the additive `scoreboard` evidence profile `u
 
 Optional `scoreboard.modeName` carries the displayed base mode name (up to 128 characters). Optional `scoreboard.customMap` carries `{name, author?, fileId, saveId, source:"host_lobby_map_file_ids"}`; IDs are nonzero UUIDs. Rows may include `gameTeamId` (integer 0–31) and `teamName`. Team IDs resolve log outcome names independently of display group order. Custom-map titles are validated against both loaded IDs by the collector and exposed with bounded map metadata in public match summaries. Raw player IDs and native object references remain local. KOTH `objective.hill_time` is expressed in seconds.
 
+For multi-round matches, public `result.rounds` contains `{ordinal, winner, winnerKind, draw, scores:[{name,value}], scoreKind:"round_points", endedReason}`. Names remain null when the source has no reliable team mapping. The overall `result.scores` remains the match result, including `scoreKind:"round_wins"` for Takedown regardless of the displayed mode name.
+
 Public projection responses contain `dataRevision` and `computedAt`. Rankings and profiles can briefly retain the previous snapshot while indexing; failed jobs remain recoverable through pending dispatch and operator diagnostics. API responses cache for 30 seconds. Public frontend configuration contains only the service URL, never bearer tokens or bot/AWS credentials.
 
 Discord callback tokens exist only in encrypted private queue messages and memory, are never logged or returned publicly, and expired callbacks are discarded. Mutating commands retain their interaction ID as the durable request identity on retry.

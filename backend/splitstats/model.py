@@ -387,6 +387,8 @@ def consolidate(observations):
             known.discard("domination")
         result["mode"][field] = next(iter(known)) if len(known) == 1 else "unknown"
     native = sources.get("scoreboard", {})
+    if "modeFamily" in native:
+        result["modeFamily"] = native["modeFamily"]
     if "scoreboardIsFreeForAll" in native:
         result["scoreboardIsFreeForAll"] = native["scoreboardIsFreeForAll"]
     if "modeName" in native:

@@ -61,6 +61,22 @@ class ResultTests(unittest.TestCase):
         m['rounds'][0]['scores'][1]['label']='Team_7'
         self.assertEqual(match_result(m)['scores'],[])
 
+    def test_display_name_does_not_replace_takedown_series_rules_and_rounds_are_exposed(self):
+        b=observation();b['mode']['family']='takedown'
+        b['rounds']=[{'ordinal':i+1,'outcome':'Experience.Outcome.Winner','reason':'Experience.OutcomeReason.Takedown.TeamWipe',
+                      'winners':['Team_0'],'scores':[{'kind':'team','label':'Team_0','value':points[0]},
+                                                   {'kind':'team','label':'Team_1','value':points[1]}]}
+                     for i,points in enumerate([(7,4),(8,2),(12,6)])]
+        v=native(b);v['scoreboard']['modeName']='Takedown Classic'
+        for row,tid,name in zip(v['scoreboard']['rows'],[1,0],['Bravo','Alpha']):row.update(gameTeamId=tid,teamName=name)
+        merged=consolidate([b,v]);self.assertEqual(merged['mode']['family'],'takedown_classic')
+        self.assertEqual(merged['modeFamily'],'takedown')
+        result=match_result(merged)
+        self.assertEqual((result['winner'],[r['value'] for r in result['scores']]),('Alpha',[3,0]))
+        self.assertEqual([r['winner'] for r in result['rounds']],['Alpha']*3)
+        self.assertEqual([[s['value'] for s in r['scores']] for r in result['rounds']],[[7,4],[8,2],[12,6]])
+        self.assertEqual([r['ordinal'] for r in result['rounds']],[1,2,3])
+
 
 class ProjectionTests(unittest.TestCase):
     setUp=fixtures.NativeTests.setUp
