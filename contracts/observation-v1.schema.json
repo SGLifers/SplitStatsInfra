@@ -402,6 +402,44 @@
               ]
             }
           }
+        },
+        "modeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "customMap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "fileId",
+            "saveId",
+            "source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "author": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "fileId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "saveId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "source": {
+              "const": "host_lobby_map_file_ids"
+            }
+          }
         }
       }
     }

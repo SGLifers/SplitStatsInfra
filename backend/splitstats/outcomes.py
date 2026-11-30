@@ -59,7 +59,7 @@ def match_result(match):
         # A player's explicit outcome label takes precedence over unrelated team
         # aggregates left in an FFA score dump.
         player_winners = winners and all(not TEAM.fullmatch(w) for w in winners)
-        if family == 'ffa' or player_winners:
+        if family == 'ffa' or match.get('scoreboardIsFreeForAll') is True or player_winners:
             values = scores('player')
             result['winnerKind'] = 'player'
             if player_winners and not result['draw']:

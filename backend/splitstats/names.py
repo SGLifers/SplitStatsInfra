@@ -27,11 +27,26 @@ MODE_LABELS = {
     "multiteam_hotzone": "Multi-team Hotzone",
     "teabag_confirmed": "Teabag Confirmed",
     "splitball": "Splitball",
-    "deathmatch": "Deathmatch (variant unknown)",
-    "tdm": "Team Deathmatch (variant unknown)",
-    "ffa": "FFA Deathmatch (variant unknown)",
+    "deathmatch": "Deathmatch",
+    "tdm": "Team Deathmatch",
+    "ffa": "FFA Deathmatch",
     "unknown": "Unknown mode",
 }
+
+
+def memory_mode(name, log_mode, ffa, groups):
+    """Displayed base-mode name, without extended variant names or rule overrides."""
+    key = re.sub(r"^multi[ -]+team", "multiteam", name.strip().casefold())
+    key = re.sub(r"[^a-z0-9]+", "_", key).strip("_")
+    aliases = {"king_of_the_hill": "koth", "team_deathmatch": "tdm", "ffa_deathmatch": "ffa"}
+    key = aliases.get(key, key)
+    if key == "domination" and not ffa and groups > 2:
+        return "multiteam_domination", "Multi-team Domination"
+    if key == "tdm" and not ffa and groups > 2:
+        return "multiteam_deathmatch", "Multi-team Deathmatch"
+    if not key or len(key) > 96:
+        return log_mode, name
+    return key, name
 
 
 def map_label(value):

@@ -2,6 +2,7 @@
 
 import copy
 import re
+import uuid
 from collections import Counter
 
 PROFILE = "ue4ss-postgame-v1"
@@ -18,7 +19,21 @@ def validate_scoreboard(value):
     required = {
         "profile", "gameBuild", "capturedAt", "isFreeForAll", "columns", "rows"
     }
-    require(isinstance(value, dict) and required <= set(value) <= required | {"arena"}, "Invalid native scoreboard fields.")
+    require(isinstance(value, dict) and required <= set(value) <= required | {"arena", "modeName", "customMap"}, "Invalid native scoreboard fields.")
+    if "modeName" in value:
+        label(value["modeName"])
+        require(bool(value["modeName"].strip()), "Missing mode name.")
+    if "customMap" in value:
+        custom = value["customMap"]
+        required_map = {"name", "fileId", "saveId", "source"}
+        require(isinstance(custom, dict) and required_map <= set(custom) <= required_map | {"author"}, "Invalid custom map fields.")
+        label(custom["name"])
+        if "author" in custom:
+            label(custom["author"])
+        require(custom["source"] == "host_lobby_map_file_ids", "Invalid custom map source.")
+        for key in ("fileId", "saveId"):
+            require(isinstance(custom[key], str) and bool(re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", custom[key]))
+                    and uuid.UUID(custom[key]).int != 0, "Invalid custom map ID.")
     if "arena" in value:
         arena = value["arena"]
         require(isinstance(arena, dict) and set(arena) == {"name", "source"}, "Invalid arena metadata.")
@@ -66,11 +81,11 @@ def validate_scoreboard(value):
 def enrich(observation, base):
     """Bind only unique observed names to existing log participants, including bots."""
     from .model import require, name_key, digest
-    from .names import log_family
+    from .names import log_family, memory_mode
 
     evidence = observation["scoreboard"]
     family = log_family(base)
-    require(family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale", "multiteam_hotzone", "domination"},
+    require("modeName" in evidence or family in {"deathmatch", "tdm", "ffa", "koth", "takedown", "arena_royale", "multiteam_hotzone", "domination"},
             "Native scoreboard mode is not yet supported.", 409)
     require(base["completion"] == "complete" and base["sourceRole"] == "server"
             and not base.get("authorityLost"), "Scoreboard requires an authoritative completed match.", 409)
@@ -83,10 +98,14 @@ def enrich(observation, base):
         family = "ffa" if ffa else "tdm" if len(groups) == 2 else "deathmatch"
     if family == "domination" and not ffa and len(groups) > 2:
         family = "multiteam_domination"
-    require((family == "ffa") == ffa, "Scoreboard FFA flag conflicts with mode.", 409)
+    if "modeName" not in evidence:
+        require((family == "ffa") == ffa, "Scoreboard FFA flag conflicts with mode.", 409)
+    else:
+        require(family not in {"koth", "domination", "multiteam_domination", "takedown", "arena_royale", "multiteam_hotzone"} or not ffa,
+                "Scoreboard FFA flag conflicts with mode.", 409)
     labels = dict(LABELS)
     if family == "koth":
-        # Unit remains explicitly unverified in the metric registry.
+        # The displayed integer was confirmed as seconds in the KOTH pilot.
         labels["Hill Time"] = "objective.hill_time"
     if family in {"multiteam_hotzone", "domination", "multiteam_domination"}:
         labels["Captures"] = "objective.captures"
@@ -130,6 +149,15 @@ def enrich(observation, base):
     result["participants"] = participants
     result["additionalParticipants"] = additional
     result["mode"] = {"family": family, "rulesScope": "unknown"}
+    result["scoreboardIsFreeForAll"] = ffa
+    if "modeName" in evidence:
+        mode_id, mode_name = memory_mode(evidence["modeName"], family, ffa, len(groups))
+        # Arena semantics require its explicit experience, even with a display label.
+        require((mode_id == "arena_royale") == (family == "arena_royale"), "Arena mode evidence conflicts.", 409)
+        result["mode"] = {"family": mode_id, "rulesScope": "unknown"}
+        result["modeName"] = mode_name
+    if "customMap" in evidence:
+        result["customMap"] = copy.deepcopy(evidence["customMap"])
     if "arena" in evidence:
         require(family == "arena_royale", "Arena metadata requires Arena Royale.", 409)
         require((base.get("map") or "").startswith("/MAP_Hangman"), "Arena metadata requires an Arena Royale world.", 409)

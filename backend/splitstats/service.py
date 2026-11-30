@@ -267,15 +267,18 @@ class Service:
         from .outcomes import match_result
         correction = self.store.get("MAPCORRECTIONS#" + self.guild, mid) or {}
         display_map = correction.get("displayName") if correction.get("sourceMap") == m.get("map") else None
+        if not display_map and m.get("customMap"):
+            display_map = m["customMap"]["name"]
         if not display_map and m["mode"]["family"] == "arena_royale":
             name = m.get("arena", {}).get("name")
             display_map = (name.title() if name.isupper() else name) if name else "Arena unknown"
         return {
             "id": mid,
             "mode": m["mode"]["family"],
-            "modeLabel": MODE_LABELS.get(m["mode"]["family"], m["mode"]["family"]),
+            "modeLabel": m.get("modeName") or MODE_LABELS.get(m["mode"]["family"], m["mode"]["family"]),
             "rulesScope": m["mode"]["rulesScope"],
             "map": display_map or map_label(m.get("map")),
+            **({"customMap": m["customMap"]} if m.get("customMap") else {}),
             "endedAt": timestamp(m.get("endedAt")),
             "receivedAt": when,
             "clockStatus": m["clockStatus"],
@@ -637,6 +640,7 @@ class Service:
                 "dataRevision": revision,
                 "computedAt": computed,
                 "hasMatches": bool(recent or any(boards.values())),
+                **({"modeLabel": recent[0]["modeLabel"]} if "~" in scope and recent else {}),
             },
         )
         self.store.put(
@@ -839,7 +843,7 @@ class Service:
                     {
                         "id": key,
                         "mode": key.split("~")[1],
-                        "modeLabel": MODE_LABELS.get(
+                        "modeLabel": metadata.get("modeLabel") or MODE_LABELS.get(
                             key.split("~")[1], key.split("~")[1]
                         ),
                         "rulesScope": key.split("~")[2],

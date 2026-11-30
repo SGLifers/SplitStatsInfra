@@ -19,7 +19,7 @@ METRICS = {
     "combat.damage": ("Damage", "points"),
     "experience.xp": ("XP", "points"),
     "objective.captures": ("Captures", "count"),
-    "objective.hill_time": ("Hill time (unit unverified)", "unverified"),
+    "objective.hill_time": ("Hill time (seconds)", "seconds"),
     "scoreboard.score": ("Score", "points"),
 }
 
@@ -387,6 +387,13 @@ def consolidate(observations):
             known.discard("domination")
         result["mode"][field] = next(iter(known)) if len(known) == 1 else "unknown"
     native = sources.get("scoreboard", {})
+    if "scoreboardIsFreeForAll" in native:
+        result["scoreboardIsFreeForAll"] = native["scoreboardIsFreeForAll"]
+    if "modeName" in native:
+        result["mode"] = native["mode"].copy()
+        result["modeName"] = native["modeName"]
+    if "customMap" in native:
+        result["customMap"] = native["customMap"].copy()
     if 'scoreboardTeamNames' in native:
         result['scoreboardTeamNames'] = native['scoreboardTeamNames']
     if "scoreboardSummary" in native:

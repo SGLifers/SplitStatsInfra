@@ -14,7 +14,7 @@ The server binds uniquely matching normalized names to existing log participants
 | Kills | `combat.kills` | TDM, FFA, KOTH, Takedown |
 | Deaths | `combat.deaths` | TDM, FFA, KOTH, Takedown |
 | Damage | `combat.damage` | TDM, FFA, KOTH, Takedown |
-| Hill Time | `objective.hill_time` | KOTH; unit explicitly unverified |
+| Hill Time | `objective.hill_time` | KOTH; seconds, verified against the displayed pilot value |
 
 Only unambiguous, nonnegative integer display values, optionally grouped with English thousands separators, become totals. Zero is known zero. Unsupported formats, duplicate labels and unknown columns remain unknown; their original strings stay in the private observation. A raw score or KillPlusAssistCount never supplies a named metric. The scoreboard refines generic Deathmatch to FFA using its FFA flag, or to TDM when the flag is false and exactly two native groups exist. Exact loadout/rules variants remain unknown.
 
@@ -35,3 +35,13 @@ For the initial rollout, migrate existing community projections using `scripts/m
 Run backend, contract, collector and frontend tests, then deploy the backend package using the existing deployment script, preserving stack policy and budget pause. Migrate initial-season projections before publishing the season-aware frontend. Confirm `/health` advertises `scoreboardProfiles: ["ue4ss-postgame-v1"]` and `seasonSupport: true`. Only then enable the client with `scripts/configure-statistics.ps1 -ApiUrl API -EnableScoreboards` and rebuild.
 
 Previously captured local records are not automatically uploaded. Validate them offline; host a new match for the live collector pilot. Raw capture JSON stays local. New scoreboard observations use the existing authenticated API, SQS worker, DynamoDB and S3; no new infrastructure or Discord permissions are required.
+
+## Memory labels and named results (2026-11-29)
+
+The profile accepts optional `modeName` and `customMap` fields, retaining compatibility with earlier collectors. `modeName` is the displayed base name from the current `GameState.GameVariant.VariantName`; extended variant names and rule overrides are outside scope. Names get stable mode keys and retain their display spelling in summaries/filter metadata. Known KOTH, TDM and FFA names retain their existing keys; multi-team Domination is identified using its complete name and team groups. The native FFA flag remains available to outcome interpretation for named modes such as FFA One in the Chamber.
+
+`customMap` contains `name`, optional `author`, nonzero UUID `fileId`/`saveId`, and source `host_lobby_map_file_ids`. The collector requires the selected host lobby map's ID pair to equal the loaded GameState pair. Wrapper content-type enums need not be equal. The client additionally verifies the same postgame world/state and retains all comparison diagnostics locally. The server retains original map assets for source association and uses the verified title in public summaries. An explicit existing host map correction still takes precedence. Public summaries can include the bounded custom-map metadata; native paths and player IDs remain private.
+
+Scoreboard rows optionally carry `gameTeamId`, independent of `teamIndex`, with a consistent team name. Duplicate IDs across groups and inconsistent group names/IDs are rejected. Existing outcome IDs and point totals from logs are joined to those captured names; board order, placement and colors are never used to manufacture a mapping. Historical observations without these IDs retain unknown names. No manual diagnostic snapshots or fabricated metadata were backfilled during this update.
+
+Validation uses the local FFA OITC/Abyss, KOTH/PORTALTOWN and multi-team Big Head Snipers/Simulation Divide pilots. Automated tests cover both map IDs, stale/ambiguous lobby selections, reused world names, FFA identity handling, display-name propagation, distinct mode filters and unchanged log point totals. The installer accepts pinned prior reader hashes from known preview commits while rejecting unrecognized edits and preserving backups.
