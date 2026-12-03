@@ -20,6 +20,25 @@ def counters():
 
 
 class CounterTests(unittest.TestCase):
+    def test_arena_biome_context_reaches_public_stats_without_losing_its_scope(self):
+        self.base['mode'] = {'family':'arena_royale','rulesScope':'unknown'}
+        self.base['modeEvidence'] = ['Hangman']
+        self.base['map'] = '/MAP_HangmanR3/HangmanR3_Main'
+        self.value = native(self.base)
+        evidence = counters()
+        evidence['context'].update(biome='North',gameMode='PortalWarsGameVariant:GV_Hangman_Team_1BiomeVote',
+            map='GF1047MapData:MapData_HangmanR3',mapCategory='MapCategory.Hangman',variantCategory='VariantCategory.Hangman')
+        self.value['scoreboard']['rows'][0].update(gameTeamId=0,nativeCounters=evidence)
+        self.add(self.base);self.add(self.value)
+        match = self.service.public('matches')['matches'][0]
+        self.assertEqual(match['mode'],'arena_royale')
+        self.assertEqual(match['players'][0]['metrics']['combat.shots_fired'],5)
+        self.assertEqual(match['players'][0]['metrics']['portals.placed'],2)
+        self.assertNotIn('biome',match['players'][0])
+        for key,bad in [('biome',''),('gameMode','PortalWarsGameVariant:GV_Deathmatch_Team_1round_Default'),('mapCategory','MapCategory.Arena')]:
+            value = copy.deepcopy(self.value);value['scoreboard']['rows'][0]['nativeCounters']['context'][key]=bad
+            with self.subTest(key=key),self.assertRaises(Problem):validate(value)
+
     def setUp(self):
         self.base = observation()
         self.value = native(self.base)

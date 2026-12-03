@@ -14,6 +14,8 @@ The optional native-scoreboard row extension `nativeCounters` uses profile `gf10
 
 Each row has one shared team, gameMode, variantCategory, map, mapCategory and faction context, with optional platform. Known loadout/dependent-loadout item IDs distinguish weapons. Item IDs are case-insensitively unique. Counts are integers from zero to 10^12, with the same bound on each resulting total. The producer withholds mixed dimensions or overlapping stat/weapon entries rather than guessing how to combine them.
 
+Arena Royale also preserves optional `context.biome`, originating from `GameStatsContext.Player.Biome`. It requires the Hangman native mode/map prefixes and both Hangman categories. The producer requires one identical biome across projected entries; different biome contexts are not merged. Inferno/North and Fracture/West captures verified this previously rejected dimension. Biome is evidence about counter scope, not a replacement for the separately captured readable arena name.
+
 `scoreboards.metrics_for` derives these seven metrics. Generic participant metrics cannot claim them. They flow through the existing canonical match, season, mode, all-time, leaderboard and player-history projections. Missing entries have no contribution or coverage; explicit zero contributes coverage. Source revisions replace previous contributions. Bots remain excluded from public player statistics. No new infrastructure or storage tables are introduced.
 
 The native timed two-or-more-team timeout tie observed during validation is eligible only when all scored team labels occur once among the winners, scores are equal, and the exact native tie/reason tags agree. It is rendered as a draw, never as multiple winning teams. The original wire tags are preserved.

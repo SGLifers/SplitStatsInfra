@@ -17,7 +17,7 @@ def validate(value, game_team_id=None):
     require(isinstance(value, dict) and set(value) == {"profile", "context", "weapons"}
             and value["profile"] == PROFILE, "Invalid native counter profile.")
     context = value["context"]
-    require(isinstance(context, dict) and CONTEXT <= set(context) <= CONTEXT | {"platform"},
+    require(isinstance(context, dict) and CONTEXT <= set(context) <= CONTEXT | {"platform", "biome"},
             "Invalid native counter context.")
     for text in context.values():
         label(text, 256)
@@ -28,6 +28,12 @@ def validate(value, game_team_id=None):
             "Native counter team mismatch.")
     require(context["gameMode"].startswith("PortalWarsGameVariant:GV_")
             and context["map"].startswith("GF1047MapData:"), "Invalid native match context.")
+    if "biome" in context:
+        require(context["gameMode"].startswith("PortalWarsGameVariant:GV_Hangman_")
+                and context["map"].startswith("GF1047MapData:MapData_Hangman")
+                and context["mapCategory"] == "MapCategory.Hangman"
+                and context["variantCategory"] == "VariantCategory.Hangman",
+                "Biome context requires Arena Royale.")
     weapons = value["weapons"]
     require(isinstance(weapons, list) and 1 <= len(weapons) <= 64, "Invalid native weapon count.")
     seen, totals = set(), {}
