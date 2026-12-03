@@ -1,5 +1,6 @@
 """Public match results derived from authoritative outcomes, never XP or kills."""
 import re
+from .ties import is_draw
 
 TEAM = re.compile(r'Team_([0-9]{1,2})$')
 
@@ -23,7 +24,7 @@ def round_results(match):
                 conflicts.add(key)
             scores[key] = row['value']
         ordered = sorted(scores, key=lambda key: (int(TEAM.fullmatch(key).group(1)) if TEAM.fullmatch(key) else 100, key))
-        draw = round_.get('outcome') == 'Experience.Outcome.Draw'
+        draw = is_draw(round_)
         known = not team or all(names.get(w) for w in winners)
         winner = ' / '.join(dict.fromkeys(names[w] if team else w for w in winners)) if winners and known and not draw else None
         results.append({'ordinal':round_['ordinal'], 'winner':winner, 'winnerKind':kind, 'draw':draw,
@@ -42,7 +43,7 @@ def match_result(match):
         result['rounds'] = round_results(match)
     last = rounds[-1]
     result['endedReason'] = last.get('reason') or None
-    result['draw'] = last.get('outcome') == 'Experience.Outcome.Draw'
+    result['draw'] = is_draw(last)
     names = match.get('scoreboardTeamNames', {})
     winners = last.get('winners', [])
 
@@ -77,7 +78,7 @@ def match_result(match):
                 # Round points are unrelated to the series score. Only the
                 # explicit authoritative round outcome awards a round win.
                 totals[round_['winners'][0]] += 1
-            elif round_['outcome'] != 'Experience.Outcome.Draw' or round_.get('winners'):
+            elif not is_draw(round_) or round_['outcome'] == 'Experience.Outcome.Draw' and round_.get('winners'):
                 return result
         values = totals
         maximum = max(values.values(), default=0)

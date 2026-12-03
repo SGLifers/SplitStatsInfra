@@ -8,6 +8,7 @@ import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from .names import log_family
+from .ties import valid_team_tie
 
 MAX_BODY = 256 * 1024
 ID = re.compile(r"^[a-zA-Z0-9_-]{1,96}$")
@@ -17,6 +18,13 @@ METRICS = {
     "combat.kills": ("Kills", "count"),
     "combat.deaths": ("Deaths", "count"),
     "combat.damage": ("Damage", "points"),
+    "combat.assists": ("Assists", "count"),
+    "combat.shots_fired": ("Shots fired", "count"),
+    "combat.hits": ("Hits", "count"),
+    "combat.precision_hits": ("Precision hits", "count"),
+    "combat.reloads": ("Reloads", "count"),
+    "portals.fired": ("Portals fired", "count"),
+    "portals.placed": ("Portals placed", "count"),
     "experience.xp": ("XP", "points"),
     "objective.captures": ("Captures", "count"),
     "objective.hill_time": ("Hill time (seconds)", "seconds"),
@@ -244,7 +252,9 @@ def validate(value):
         require(isinstance(metrics, dict) and len(metrics) <= 32, "Invalid metrics.")
         for metric, number in metrics.items():
             require(
-                metric in METRICS and metric not in ("matches", "medals.total", "royale.wins"),
+                metric in METRICS and metric not in ("matches", "medals.total", "royale.wins",
+                    "combat.assists", "combat.shots_fired", "combat.hits", "combat.precision_hits",
+                    "combat.reloads", "portals.fired", "portals.placed"),
                 "Unknown source metric.",
             )
             require(
@@ -458,7 +468,7 @@ def consolidate(observations):
     result["sources"] = sorted(sources)
     outcomes = base.get("rounds", [])
     valid_outcomes = bool(outcomes) and all(
-        (log_family(base) == "arena_royale" and "Hangman" in base.get("modeEvidence", [])
+        valid_team_tie(r) or (log_family(base) == "arena_royale" and "Hangman" in base.get("modeEvidence", [])
          and not r.get("scores") and r.get("outcome") == "Experience.Outcome.Winner"
          and r.get("reason") == "Experience.OutcomeReason.Takedown.TeamWipe"
          and bool(r.get("winners")) and all(re.fullmatch(r"Team_[0-9]{1,2}", w) for w in r["winners"]))
