@@ -41,6 +41,8 @@ class CalculatedTests(unittest.TestCase):
         m=consolidate([b,v])
         self.assertEqual(player_outcome(m,m['participants'][0]),'loss')
         self.assertIsNone(player_outcome(m,m['participants'][1]))  # bot
+        unmatched=copy.deepcopy(m['participants'][0]);unmatched.pop('teamIndex')
+        self.assertIsNone(player_outcome(m,unmatched))  # a log team label alone cannot identify its native team
         del m['scoreboardTeamNames']; self.assertIsNone(player_outcome(m,m['participants'][0]))
         b['mode']['family']='ffa'; b['participants'][0]['displayName']='Cass - Discord.gg/SGLifers'
         b['rounds'][0].update(winners=[b['participants'][0]['displayName']],scores=[{'kind':'player','label':b['participants'][0]['displayName'],'value':25}])

@@ -28,7 +28,7 @@ def player_outcome(match, participant):
         names = list(match.get('scoreboardTeamNames', {}).values())
         team = participant.get('team')
         # Native team names are joined from actual gameTeamId, never teamIndex.
-        if not team or names.count(team) != 1 or names.count(winner) != 1:
+        if 'teamIndex' not in participant or not team or names.count(team) != 1 or names.count(winner) != 1:
             return None
         return 'win' if team == winner else 'loss'
     return None
