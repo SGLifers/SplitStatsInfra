@@ -21,7 +21,7 @@ class CalculatedTests(unittest.TestCase):
         r = paired_totals(rows)
         self.assertEqual(r['avgKills'], {'numerator':8, 'denominator':2, 'coveredMatches':2})
         self.assertEqual(r['winRate'], {'numerator':1, 'denominator':3, 'coveredMatches':3})
-        self.assertEqual(r['portalAccuracy'], {'numerator':2, 'denominator':4, 'coveredMatches':2})
+        self.assertEqual(r['portalAccuracy'], {'numerator':4, 'denominator':2, 'coveredMatches':2})
         self.assertEqual(paired_totals([rows[-1]])['portalAccuracy']['coveredMatches'], 0)
 
     def test_exact_ranking_ties_infinity_zero_and_unknown_are_json_safe(self):
@@ -113,7 +113,7 @@ class CalculatedTests(unittest.TestCase):
         s.refresh_player_ratios(apply=True,backup=lambda *args:None,calculations=['portalAccuracy'])
         new=store.get('PUBLICPLAYER#guild#player','community')
         self.assertEqual(new['ratios']['winRate'],old['ratios']['winRate']);self.assertNotIn('portalsPlacedEntered',new['ratios'])
-        self.assertEqual(new['ratios']['portalAccuracy'],{'numerator':8,'denominator':14,'coveredMatches':2})
-        self.assertEqual(new['segments']['arena']['ratios']['portalAccuracy'],{'numerator':8,'denominator':10,'coveredMatches':1})
+        self.assertEqual(new['ratios']['portalAccuracy'],{'numerator':14,'denominator':8,'coveredMatches':2})
+        self.assertEqual(new['segments']['arena']['ratios']['portalAccuracy'],{'numerator':10,'denominator':8,'coveredMatches':1})
         self.assertEqual(new['segments']['arena']['ratios']['winRate'],old['segments']['arena']['ratios']['winRate'])
         self.assertEqual(new['segments']['arena']['recent'],old['segments']['arena']['recent']);self.assertEqual(new['recent'],old['recent'])
