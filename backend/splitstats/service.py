@@ -26,8 +26,9 @@ from .model import (
 
 from .identity import alias_names, alias_operations
 from .names import map_label, MODE_LABELS
-from .ratios import paired_totals
+from .ratios import paired_totals, calculated_boards, CALCULATED
 from .player_views import profile_views
+from .player_outcomes import player_outcome
 
 
 class Service:
@@ -318,18 +319,26 @@ class Service:
             self._index(mid, record["match"], record["receivedAt"])
             return {"matchId": mid, "map": display_name, "source": "host_report"}
 
-    def _projection_player(self, participant, when, mid, scope):
-        """Provisional game-name statistics never establish a Discord identity."""
+    def _projection_key(self, participant, when, mid, scope):
+        """Read-only identity used by indexing and derived projection refreshes."""
         linked = self._resolve(participant, when, mid)
         if linked or scope != "community" or participant.get("isBot") is not False:
             return linked
         ambiguous = participant.get("ambiguousName", False)
         basis = ["match_participant", mid, participant["id"]] if ambiguous else ["game_name", name_key(participant["displayName"])]
-        pid = "unlinked_" + digest([self.guild, *basis])[:32]
+        return "unlinked_" + digest([self.guild, *basis])[:32]
+
+    def _projection_player(self, participant, when, mid, scope):
+        """Provisional game-name statistics never establish a Discord identity."""
+        pid = self._projection_key(participant, when, mid, scope)
+        if not pid:
+            return None
+        if not pid.startswith('unlinked_'):
+            return pid
         if not self.store.get("PLAYERS#" + self.guild, pid):
             self.store.put("PLAYERS#" + self.guild, pid, {
                 "playerId": pid, "displayName": participant["displayName"],
-                "identityStatus": "unlinked", "identityBasis": basis[0],
+                "identityStatus": "unlinked", "identityBasis": "match_participant" if participant.get('ambiguousName') else "game_name",
             })
         return pid
 
@@ -432,6 +441,7 @@ class Service:
                         "medals": p["medalCounts"],
                         "metricStatus": p["metricStatus"],
                         "displayName": profile_name(self.store.get('PLAYERS#'+self.guild,pid)) or p['displayName'],
+                        "outcome": player_outcome(m, p),
                         "pair": (
                             [
                                 p["metrics"]["combat.kills"],
@@ -536,13 +546,34 @@ class Service:
             ]
         )
 
+    def _calculation_rows(self, pid, scope, cache):
+        rows = [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)]
+        enriched = []
+        for row in rows:
+            if 'outcome' in row:
+                enriched.append(row); continue
+            mid = row.get('id')
+            if mid and mid not in cache:
+                record = self.store.get('MATCHES#'+self.guild, mid)
+                outcomes = {}
+                if record:
+                    match = record['match']
+                    when = timestamp(match.get('endedAt')) if match.get('clockStatus') == 'verified' and match.get('endedAt') else record['receivedAt']
+                    for participant in match['participants']:
+                        key = self._projection_key(participant, when, mid, match.get('scope', 'community'))
+                        if key:
+                            outcomes[key] = None if key in outcomes else player_outcome(match, participant)
+                cache[mid] = outcomes
+            enriched.append({**row, 'outcome': cache.get(mid, {}).get(pid)})
+        return enriched
+
     def refresh_player_ratios(self, scope='community', after='', limit=20, apply=False, backup=None):
         """Bounded projection-only refresh; observations, totals and identities stay intact."""
         self.available()
-        require(scope == 'community' or (scope.startswith('season#') and '~' not in scope), 'Invalid profile scope.')
+        require(scope == 'community' or scope in dict(self.store.query('PUBLICMODES#'+self.guild)) or (scope.startswith('season#') and '~' not in scope), 'Invalid profile scope.')
         require(type(limit) is int and 1 <= limit <= 20, 'Invalid refresh batch size.')
         require(not apply or callable(backup), 'A profile backup callback is required.')
-        changed = []
+        changed, cache = [], {}
         with self.store.lock(self.guild) if apply else nullcontext():
             self.available()
             rows, cursor = self.store.query_page('TOTALS#'+self.guild+'#'+scope, after, limit)
@@ -551,7 +582,7 @@ class Service:
                 old = self.store.get(pk, scope)
                 if not old or match_only(old['displayName']):
                     continue
-                contributions = [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)]
+                contributions = self._calculation_rows(pid, scope, cache)
                 derived = {'ratios': paired_totals(contributions), **profile_views(contributions)}
                 if all(old.get(key) == value for key, value in derived.items()):
                     continue
@@ -561,6 +592,27 @@ class Service:
                     self.store.put(pk, scope, {**old, **derived,
                         'dataRevision':digest([old.get('dataRevision'),derived])[:20], 'computedAt':self.now()})
         return {'apply':apply,'scope':scope,'visited':len(rows),'changed':len(changed),'nextCursor':cursor}
+
+    def refresh_calculated_board(self, scope, apply=False, backup=None):
+        """Replace only calculated board snapshots; preserve raw rows and match history."""
+        self.available()
+        require(not apply or callable(backup), 'A projection backup callback is required.')
+        with self.store.lock(self.guild) if apply else nullcontext():
+            self.available()
+            ref = self.store.get('PUBLICMODES#'+self.guild, scope)
+            require(ref, 'No data for this scope.', 404)
+            old = json.loads(self.store.read_archive(ref['path']))
+            profiles = [self.store.get('PUBLICPLAYER#'+self.guild+'#'+pid, scope) for pid, _ in self.store.query('TOTALS#'+self.guild+'#'+scope)]
+            boards = calculated_boards([p for p in profiles if p and not match_only(p['displayName'])])
+            changed = any(old['leaderboards'].get(k) != v for k, v in boards.items())
+            if changed and apply:
+                backup(scope, ref, old)
+                updated = {**old, 'leaderboards': {**old['leaderboards'], **boards}, 'computedAt': self.now()}
+                updated['dataRevision'] = digest(updated['leaderboards'])[:20]
+                path = 'projections/'+self.guild+'/'+digest(updated)+'.json'
+                self.store.archive(path, canonical(updated))
+                self.store.put('PUBLICMODES#'+self.guild, scope, {**ref, 'path':path, 'dataRevision':updated['dataRevision'], 'computedAt':updated['computedAt']})
+            return {'scope':scope, 'apply':apply, 'changed':changed, 'boards':len(boards)}
 
     def _publish(self, scope, players):
         totals = []
@@ -575,13 +627,14 @@ class Service:
         totals = [t for t in totals if not match_only(t['displayName'])]
         revision = digest(totals)[:20]
         computed = self.now()
+        cache = {}
         for pid in sorted(players):
             t = next((x for x in totals if x["playerId"] == pid), None)
             profile = self.store.get("PLAYERS#" + self.guild, pid)
             if not profile or match_only(profile_name(profile)):
                 self.store.delete('PUBLICPLAYER#'+self.guild+'#'+pid, scope)
                 continue
-            contributions = [v for _, v in self.store.query("CONTRIB#" + self.guild + "#" + pid + "#" + scope)]
+            contributions = self._calculation_rows(pid, scope, cache)
             ratios = paired_totals(contributions)
             views = profile_views(contributions)
             recent = sorted(
@@ -629,6 +682,9 @@ class Service:
                 row["rank"] = rank
                 previous = row["value"]
             boards[metric] = rows
+        profiles = [self.store.get('PUBLICPLAYER#'+self.guild+'#'+row['playerId'], scope) for row in totals]
+        boards.update(calculated_boards([p for p in profiles if p]))
+        revision = digest([totals, boards])[:20]
         recent = sorted(
             (v for _, v in self.store.query("MODEMATCHES#" + self.guild + "#" + scope)),
             key=lambda v: (v["sortTime"], v["id"]),
@@ -863,7 +919,7 @@ class Service:
             return {
                 "metrics": [
                     {"key": k, "label": v[0], "unit": v[1], "available": k in known}
-                    for k, v in METRICS.items()
+                    for k, v in {**METRICS, **{'calculated.'+key:definition[:2] for key,definition in CALCULATED.items()}}.items()
                 ]
             }
         if path == "modes":
@@ -949,7 +1005,7 @@ class Service:
                     "dataRevision": doc["dataRevision"],
                 }
             metric = q.get("metric", "medals.total")
-            require(metric in METRICS, "Unknown metric.")
+            require(metric in METRICS or metric in {'calculated.'+key for key in CALCULATED}, "Unknown metric.")
             require(
                 set(q) <= {"scope", "season", "mode", "rules", "metric", "cursor", "limit"},
                 "Unsupported leaderboard filter.",
@@ -977,7 +1033,7 @@ class Service:
             except (ValueError, KeyError, TypeError):
                 raise Problem(400, "Invalid page.") from None
             require(0 <= offset <= 100000 and 1 <= limit <= 100, "Invalid page.")
-            rows = doc["leaderboards"][metric]
+            rows = doc["leaderboards"].get(metric, [])
             return {
                 "rows": rows[offset : offset + limit],
                 "nextCursor": (

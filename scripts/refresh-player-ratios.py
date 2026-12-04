@@ -15,6 +15,7 @@ if __name__ == '__main__':
     p.add_argument('--scope',default='community');p.add_argument('--after',default='')
     p.add_argument('--limit',type=int,default=20);p.add_argument('--apply',action='store_true')
     p.add_argument('--backup-dir',type=Path)
+    p.add_argument('--board',action='store_true',help='Refresh calculated leaderboard rows after refreshing all profiles in this scope.')
     args=p.parse_args()
     if args.apply and not args.backup_dir:p.error('--apply requires --backup-dir')
     import boto3
@@ -29,4 +30,9 @@ if __name__ == '__main__':
         args.backup_dir.mkdir(parents=True,exist_ok=True)
         path=args.backup_dir/(pid+'-'+scope.replace('#','-')+'.json')
         if not path.exists():path.write_text(json.dumps({'playerId':pid,'scope':scope,'before':old},ensure_ascii=False),encoding='utf-8')
-    print(json.dumps(service.refresh_player_ratios(args.scope,args.after,args.limit,args.apply,backup)))
+    def board_backup(scope,ref,old):
+        args.backup_dir.mkdir(parents=True,exist_ok=True)
+        path=args.backup_dir/('board-'+scope.replace('#','-').replace('~','_')+'.json')
+        if not path.exists():path.write_text(json.dumps({'scope':scope,'ref':ref,'before':old},ensure_ascii=False),encoding='utf-8')
+    result=service.refresh_calculated_board(args.scope,args.apply,board_backup) if args.board else service.refresh_player_ratios(args.scope,args.after,args.limit,args.apply,backup)
+    print(json.dumps(result))
