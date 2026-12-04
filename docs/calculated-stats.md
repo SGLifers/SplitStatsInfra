@@ -9,7 +9,7 @@ Calculated values are projections of full canonical player history within the se
 | `shotAccuracy` | Hits / shots fired |
 | `headshotAccuracy` | Precision hits / shots fired |
 | `winRate` | Wins / matches with a verified player result |
-| `portalAccuracy` | Portals fired / portals placed (operator-selected direction) |
+| `portalAccuracy` | Portals placed / portals fired |
 | `avgKills`, `avgDeaths`, `avgAssists`, `avgDamage`, `avgXP` | Counter / matches with that counter |
 
 Each calculation includes only matches with all of its required inputs. Explicit zero is different from missing. Draws count as completed non-wins; unknown outcomes do not count as losses. Player outcomes require a unique original FFA name or the captured native team mapping derived from actual game team IDs. Display order, XP, kills and Discord display names cannot establish a winner. Takedown uses the existing validated series result, not its final round alone. Bots and placeholder profiles are excluded under the existing projection policy.
