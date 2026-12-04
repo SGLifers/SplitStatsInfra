@@ -73,5 +73,5 @@ class RatioTests(unittest.TestCase):
         for key,value in before.items():
             current=store.items[key]
             if key[0].startswith('PUBLICPLAYER#')and key[0]!='PUBLICPLAYER#guild#player2':
-                self.assertEqual({k:v for k,v in current.items()if k not in ['ratios','computedAt','dataRevision']},{k:v for k,v in value.items()if k not in ['computedAt','dataRevision']})
+                self.assertEqual({k:v for k,v in current.items()if k not in ['ratios','segments','distribution','computedAt','dataRevision']},{k:v for k,v in value.items()if k not in ['computedAt','dataRevision']})
             else:self.assertEqual(current,value)

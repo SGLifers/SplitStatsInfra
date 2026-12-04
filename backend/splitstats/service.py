@@ -27,6 +27,7 @@ from .model import (
 from .identity import alias_names, alias_operations
 from .names import map_label, MODE_LABELS
 from .ratios import paired_totals
+from .player_views import profile_views
 
 
 class Service:
@@ -551,14 +552,14 @@ class Service:
                 if not old or match_only(old['displayName']):
                     continue
                 contributions = [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)]
-                ratios = paired_totals(contributions)
-                if old.get('ratios') == ratios:
+                derived = {'ratios': paired_totals(contributions), **profile_views(contributions)}
+                if all(old.get(key) == value for key, value in derived.items()):
                     continue
                 changed.append(pid)
                 if apply:
                     backup(pid, scope, old)
-                    self.store.put(pk, scope, {**old, 'ratios':ratios,
-                        'dataRevision':digest([old.get('dataRevision'),ratios])[:20], 'computedAt':self.now()})
+                    self.store.put(pk, scope, {**old, **derived,
+                        'dataRevision':digest([old.get('dataRevision'),derived])[:20], 'computedAt':self.now()})
         return {'apply':apply,'scope':scope,'visited':len(rows),'changed':len(changed),'nextCursor':cursor}
 
     def _publish(self, scope, players):
@@ -582,6 +583,7 @@ class Service:
                 continue
             contributions = [v for _, v in self.store.query("CONTRIB#" + self.guild + "#" + pid + "#" + scope)]
             ratios = paired_totals(contributions)
+            views = profile_views(contributions)
             recent = sorted(
                 contributions,
                 key=lambda v: (v["sortTime"], v["id"]),
@@ -596,8 +598,9 @@ class Service:
                     **self._identity_fields(profile),
                     "totals": t or {"totals": {}, "coverage": {}},
                     "ratios": ratios,
+                    **views,
                     "recent": recent,
-                    "dataRevision": digest([revision, ratios])[:20],
+                    "dataRevision": digest([revision, ratios, views])[:20],
                     "computedAt": computed,
                 },
             )
