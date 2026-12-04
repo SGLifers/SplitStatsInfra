@@ -567,12 +567,13 @@ class Service:
             enriched.append({**row, 'outcome': cache.get(mid, {}).get(pid)})
         return enriched
 
-    def refresh_player_ratios(self, scope='community', after='', limit=20, apply=False, backup=None):
+    def refresh_player_ratios(self, scope='community', after='', limit=20, apply=False, backup=None, calculations=None):
         """Bounded projection-only refresh; observations, totals and identities stay intact."""
         self.available()
         require(scope == 'community' or scope in dict(self.store.query('PUBLICMODES#'+self.guild)) or (scope.startswith('season#') and '~' not in scope), 'Invalid profile scope.')
         require(type(limit) is int and 1 <= limit <= 20, 'Invalid refresh batch size.')
         require(not apply or callable(backup), 'A profile backup callback is required.')
+        require(calculations is None or isinstance(calculations, (list, tuple)) and bool(calculations) and all(key in CALCULATED for key in calculations), 'Invalid calculation selection.')
         changed, cache = [], {}
         with self.store.lock(self.guild) if apply else nullcontext():
             self.available()
@@ -582,8 +583,14 @@ class Service:
                 old = self.store.get(pk, scope)
                 if not old or match_only(old['displayName']):
                     continue
-                contributions = self._calculation_rows(pid, scope, cache)
+                contributions = (self._calculation_rows(pid, scope, cache) if not calculations or 'winRate' in calculations
+                    else [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)])
                 derived = {'ratios': paired_totals(contributions), **profile_views(contributions)}
+                if calculations:
+                    merge = lambda prior, current: {**{k:v for k,v in prior.items() if k in CALCULATED}, **{k:current[k] for k in calculations}}
+                    derived = {'ratios': merge(old.get('ratios', {}), derived['ratios']),
+                        'segments': {key: {**segment, 'ratios': merge(segment.get('ratios', {}), derived['segments'][key]['ratios'])}
+                                     for key, segment in old.get('segments', {}).items() if key in derived['segments']}}
                 if all(old.get(key) == value for key, value in derived.items()):
                     continue
                 changed.append(pid)
@@ -607,7 +614,7 @@ class Service:
             changed = any(old['leaderboards'].get(k) != v for k, v in boards.items())
             if changed and apply:
                 backup(scope, ref, old)
-                updated = {**old, 'leaderboards': {**old['leaderboards'], **boards}, 'computedAt': self.now()}
+                updated = {**old, 'leaderboards': {**{k:v for k,v in old['leaderboards'].items() if not k.startswith('calculated.')}, **boards}, 'computedAt': self.now()}
                 updated['dataRevision'] = digest(updated['leaderboards'])[:20]
                 path = 'projections/'+self.guild+'/'+digest(updated)+'.json'
                 self.store.archive(path, canonical(updated))

@@ -14,15 +14,15 @@ from test_native_counters import counters
 
 class CalculatedTests(unittest.TestCase):
     def test_averages_results_and_portal_ratio_require_their_own_evidence(self):
-        rows = [{'metrics': {'matches':1, 'combat.kills':8, 'portals.placed':2, 'portals.entered':4}, 'outcome':'win'},
-                {'metrics': {'matches':1, 'combat.kills':0, 'portals.placed':0, 'portals.entered':0}, 'outcome':'draw'},
+        rows = [{'metrics': {'matches':1, 'combat.kills':8, 'portals.placed':2, 'portals.fired':4}, 'outcome':'win'},
+                {'metrics': {'matches':1, 'combat.kills':0, 'portals.placed':0, 'portals.fired':0}, 'outcome':'draw'},
                 {'metrics': {'matches':1, 'combat.deaths':9}, 'outcome':'loss'},
                 {'metrics': {'matches':1, 'combat.kills':None, 'portals.placed':100}}]
         r = paired_totals(rows)
         self.assertEqual(r['avgKills'], {'numerator':8, 'denominator':2, 'coveredMatches':2})
         self.assertEqual(r['winRate'], {'numerator':1, 'denominator':3, 'coveredMatches':3})
-        self.assertEqual(r['portalsPlacedEntered'], {'numerator':2, 'denominator':4, 'coveredMatches':2})
-        self.assertEqual(paired_totals([rows[-1]])['portalsPlacedEntered']['coveredMatches'], 0)
+        self.assertEqual(r['portalAccuracy'], {'numerator':2, 'denominator':4, 'coveredMatches':2})
+        self.assertEqual(paired_totals([rows[-1]])['portalAccuracy']['coveredMatches'], 0)
 
     def test_exact_ranking_ties_infinity_zero_and_unknown_are_json_safe(self):
         def profile(pid,n,d):
@@ -78,7 +78,8 @@ class CalculatedTests(unittest.TestCase):
             self.assertEqual(s.public('leaderboards',{**query,'metric':'calculated.shotAccuracy'})['rows'][0]['value'],100)
         metrics=s.public('metrics')['metrics']
         self.assertTrue(next(m for m in metrics if m['key']=='calculated.winRate')['available'])
-        self.assertFalse(next(m for m in metrics if m['key']=='calculated.portalsPlacedEntered')['available'])
+        self.assertTrue(next(m for m in metrics if m['key']=='calculated.portalAccuracy')['available'])
+        self.assertEqual(s.public('leaderboards',{'metric':'calculated.portalAccuracy'})['rows'][0]['value'],100)
         profile=s.public('players/'+pid);before=copy.deepcopy(store.items)
         # An older contribution has no result field, even though canonical native evidence exists.
         key='CONTRIB#guild#'+pid+'#community'
@@ -101,3 +102,18 @@ class CalculatedTests(unittest.TestCase):
         self.assertEqual(new['recent'],doc['recent']);self.assertEqual(new['leaderboards']['combat.kills'],doc['leaderboards']['combat.kills'])
         self.assertEqual(new['leaderboards']['calculated.winRate'][0]['value'],100);self.assertEqual(len(board_backups),1)
         self.assertFalse(s.refresh_calculated_board('community')['changed'])
+
+    def test_targeted_counter_refresh_preserves_existing_result_inputs_and_segment_history(self):
+        store=MemoryStore();s=Service(store,'guild')
+        old={'displayName':'Test','ratios':{'winRate':{'numerator':3,'denominator':5,'coveredMatches':5},'portalsPlacedEntered':{}},
+             'segments':{'arena':{'matchCount':7,'recent':[{'id':'kept'}],'ratios':{'winRate':{'numerator':2,'denominator':3,'coveredMatches':3}}}},'totals':{'totals':{'matches':7}},'recent':[{'id':'global-kept'}]}
+        store.put('PUBLICPLAYER#guild#player','community',old);store.put('TOTALS#guild#community','player',{'totals':{'matches':7}})
+        store.put('CONTRIB#guild#player#community','m1',{'mode':'tdm','metrics':{'portals.fired':10,'portals.placed':8}})
+        store.put('CONTRIB#guild#player#community','m2',{'mode':'arena_royale','metrics':{'portals.fired':4,'portals.placed':0}})
+        s.refresh_player_ratios(apply=True,backup=lambda *args:None,calculations=['portalAccuracy'])
+        new=store.get('PUBLICPLAYER#guild#player','community')
+        self.assertEqual(new['ratios']['winRate'],old['ratios']['winRate']);self.assertNotIn('portalsPlacedEntered',new['ratios'])
+        self.assertEqual(new['ratios']['portalAccuracy'],{'numerator':8,'denominator':14,'coveredMatches':2})
+        self.assertEqual(new['segments']['arena']['ratios']['portalAccuracy'],{'numerator':8,'denominator':10,'coveredMatches':1})
+        self.assertEqual(new['segments']['arena']['ratios']['winRate'],old['segments']['arena']['ratios']['winRate'])
+        self.assertEqual(new['segments']['arena']['recent'],old['segments']['arena']['recent']);self.assertEqual(new['recent'],old['recent'])

@@ -16,6 +16,7 @@ if __name__ == '__main__':
     p.add_argument('--limit',type=int,default=20);p.add_argument('--apply',action='store_true')
     p.add_argument('--backup-dir',type=Path)
     p.add_argument('--board',action='store_true',help='Refresh calculated leaderboard rows after refreshing all profiles in this scope.')
+    p.add_argument('--calculation',action='append',help='Refresh only named calculated inputs, preserving other summaries.')
     args=p.parse_args()
     if args.apply and not args.backup_dir:p.error('--apply requires --backup-dir')
     import boto3
@@ -34,5 +35,5 @@ if __name__ == '__main__':
         args.backup_dir.mkdir(parents=True,exist_ok=True)
         path=args.backup_dir/('board-'+scope.replace('#','-').replace('~','_')+'.json')
         if not path.exists():path.write_text(json.dumps({'scope':scope,'ref':ref,'before':old},ensure_ascii=False),encoding='utf-8')
-    result=service.refresh_calculated_board(args.scope,args.apply,board_backup) if args.board else service.refresh_player_ratios(args.scope,args.after,args.limit,args.apply,backup)
+    result=service.refresh_calculated_board(args.scope,args.apply,board_backup) if args.board else service.refresh_player_ratios(args.scope,args.after,args.limit,args.apply,backup,args.calculation)
     print(json.dumps(result))
