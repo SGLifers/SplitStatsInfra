@@ -1,5 +1,6 @@
 """Game-style playlist views, calculated from full canonical player history."""
 from .ratios import paired_totals
+from .relationships import public_recent
 
 
 def playlist(row):
@@ -22,7 +23,7 @@ def summarize(rows):
             medals[key] = medals.get(key, 0) + value
     return {'totals': {'totals': totals, 'coverage': coverage, 'medals': medals},
             'ratios': paired_totals(rows), 'matchCount': len(rows),
-            'recent': sorted(rows, key=lambda row: (row.get('sortTime', ''), row.get('id', '')), reverse=True)[:10]}
+            'recent': [public_recent(row) for row in sorted(rows, key=lambda row: (row.get('sortTime', ''), row.get('id', '')), reverse=True)[:10]]}
 
 
 def profile_views(contributions):

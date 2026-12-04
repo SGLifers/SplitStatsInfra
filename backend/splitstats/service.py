@@ -27,8 +27,9 @@ from .model import (
 from .identity import alias_names, alias_operations
 from .names import map_label, MODE_LABELS
 from .ratios import paired_totals, calculated_boards, CALCULATED
-from .player_views import profile_views
+from .player_views import profile_views, playlist
 from .player_outcomes import player_outcome
+from .relationships import match_relationships, relationship_summary, public_recent
 
 
 class Service:
@@ -414,6 +415,8 @@ class Service:
                 scope_key,
                 {"players": sorted(set(dirty["players"]) | all_players)},
             )
+        relationship_roster = {pid:p for pid,p in participants.items() if p and not match_only(profile_name(self.store.get('PLAYERS#'+self.guild,pid)))}
+        relationships = match_relationships(m, relationship_roster)
         for pid in sorted(all_players):
             p = participants.get(pid)
             for s in sorted(scopes):
@@ -442,6 +445,7 @@ class Service:
                         "metricStatus": p["metricStatus"],
                         "displayName": profile_name(self.store.get('PLAYERS#'+self.guild,pid)) or p['displayName'],
                         "outcome": player_outcome(m, p),
+                        "relationships": relationships.get(pid, {}),
                         "pair": (
                             [
                                 p["metrics"]["combat.kills"],
@@ -550,12 +554,12 @@ class Service:
         rows = [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)]
         enriched = []
         for row in rows:
-            if 'outcome' in row:
+            if 'outcome' in row and 'relationships' in row:
                 enriched.append(row); continue
             mid = row.get('id')
             if mid and mid not in cache:
                 record = self.store.get('MATCHES#'+self.guild, mid)
-                outcomes = {}
+                outcomes, roster = {}, {}
                 if record:
                     match = record['match']
                     when = timestamp(match.get('endedAt')) if match.get('clockStatus') == 'verified' and match.get('endedAt') else record['receivedAt']
@@ -563,9 +567,27 @@ class Service:
                         key = self._projection_key(participant, when, mid, match.get('scope', 'community'))
                         if key:
                             outcomes[key] = None if key in outcomes else player_outcome(match, participant)
-                cache[mid] = outcomes
-            enriched.append({**row, 'outcome': cache.get(mid, {}).get(pid)})
+                            roster[key] = None if key in roster else participant
+                cache[mid] = {'outcomes':outcomes, 'relationships':match_relationships(record['match'], roster) if record else {}}
+            evidence = cache.get(mid, {})
+            enriched.append({**row, 'outcome': row.get('outcome', evidence.get('outcomes', {}).get(pid)),
+                             'relationships':row.get('relationships', evidence.get('relationships', {}).get(pid, {}))})
         return enriched
+
+    def _profile_derived(self, contributions, people_cache=None):
+        people_cache = {} if people_cache is None else people_cache
+        people = {}
+        for peer in {pid for row in contributions for pid in row.get('relationships', {})}:
+            if peer not in people_cache:
+                person = self.store.get('PLAYERS#'+self.guild, peer)
+                people_cache[peer] = {'displayName':profile_name(person), **self._identity_fields(person)} if person and not match_only(profile_name(person)) else None
+            if people_cache[peer]:
+                people[peer] = people_cache[peer]
+        views = profile_views(contributions)
+        for key, segment in views['segments'].items():
+            segment['relationships'] = relationship_summary([row for row in contributions if playlist(row) == key], people)
+        return {'ratios':paired_totals(contributions), **views,
+                'relationships':relationship_summary(contributions, people)}
 
     def refresh_player_ratios(self, scope='community', after='', limit=20, apply=False, backup=None, calculations=None):
         """Bounded projection-only refresh; observations, totals and identities stay intact."""
@@ -574,7 +596,7 @@ class Service:
         require(type(limit) is int and 1 <= limit <= 20, 'Invalid refresh batch size.')
         require(not apply or callable(backup), 'A profile backup callback is required.')
         require(calculations is None or isinstance(calculations, (list, tuple)) and bool(calculations) and all(key in CALCULATED for key in calculations), 'Invalid calculation selection.')
-        changed, cache = [], {}
+        changed, cache, people_cache = [], {}, {}
         with self.store.lock(self.guild) if apply else nullcontext():
             self.available()
             rows, cursor = self.store.query_page('TOTALS#'+self.guild+'#'+scope, after, limit)
@@ -585,7 +607,7 @@ class Service:
                     continue
                 contributions = (self._calculation_rows(pid, scope, cache) if not calculations or 'winRate' in calculations
                     else [v for _, v in self.store.query('CONTRIB#'+self.guild+'#'+pid+'#'+scope)])
-                derived = {'ratios': paired_totals(contributions), **profile_views(contributions)}
+                derived = ({'ratios': paired_totals(contributions), **profile_views(contributions)} if calculations else self._profile_derived(contributions, people_cache))
                 if calculations:
                     merge = lambda prior, current: {**{k:v for k,v in prior.items() if k in CALCULATED}, **{k:current[k] for k in calculations}}
                     derived = {'ratios': merge(old.get('ratios', {}), derived['ratios']),
@@ -634,7 +656,7 @@ class Service:
         totals = [t for t in totals if not match_only(t['displayName'])]
         revision = digest(totals)[:20]
         computed = self.now()
-        cache = {}
+        cache, people_cache = {}, {}
         for pid in sorted(players):
             t = next((x for x in totals if x["playerId"] == pid), None)
             profile = self.store.get("PLAYERS#" + self.guild, pid)
@@ -642,8 +664,7 @@ class Service:
                 self.store.delete('PUBLICPLAYER#'+self.guild+'#'+pid, scope)
                 continue
             contributions = self._calculation_rows(pid, scope, cache)
-            ratios = paired_totals(contributions)
-            views = profile_views(contributions)
+            derived = self._profile_derived(contributions, people_cache)
             recent = sorted(
                 contributions,
                 key=lambda v: (v["sortTime"], v["id"]),
@@ -657,10 +678,9 @@ class Service:
                     "displayName": profile_name(profile),
                     **self._identity_fields(profile),
                     "totals": t or {"totals": {}, "coverage": {}},
-                    "ratios": ratios,
-                    **views,
-                    "recent": recent,
-                    "dataRevision": digest([revision, ratios, views])[:20],
+                    **derived,
+                    "recent": [public_recent(row) for row in recent],
+                    "dataRevision": digest([revision, derived])[:20],
                     "computedAt": computed,
                 },
             )
