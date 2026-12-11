@@ -20,6 +20,58 @@ def counters():
 
 
 class CounterTests(unittest.TestCase):
+    def gun_game(self):
+        base = observation()
+        base.update(mode={'family':'unknown','rulesScope':'unknown'},modeEvidence=['GunGame'],medals=[])
+        value = native(base, True)
+        value['scoreboard'].update(modeName='Gun Game',columns=['XP','Damage','Deaths'])
+        for row in value['scoreboard']['rows']:
+            row['cells']=['1200','2500','0']
+        evidence=counters()
+        evidence['context'].update(gameMode='PortalWarsGameVariant:GV_GunGame_FFA_Default',
+                                   variantCategory='VariantCategory.Arena.GunGame')
+        evidence['weapons']=[{'item':'loadoutitem:'+format(i,'032x'),'counts':{'kills':1}} for i in range(1,26)]
+        value['scoreboard']['rows'][0]['nativeCounters']=evidence
+        return base,value
+
+    def test_gun_game_native_kills_reach_matches_profiles_and_boards_once(self):
+        base,value=self.gun_game()
+        validate(value)
+        self.add(base);self.add(value);self.add(value)
+        match=self.service.public('matches')['matches'][0]
+        human=next(p for p in match['players'] if p['displayName']=='Alice')
+        self.assertEqual(human['metrics']['combat.kills'],25)
+        board=self.service.public('leaderboards',{'metric':'combat.kills'})
+        self.assertEqual(board['rows'][0]['value'],25)
+        pid=board['rows'][0]['playerId']
+        self.assertEqual(self.service.public('players/'+pid)['totals']['totals']['combat.kills'],25)
+        revision=copy.deepcopy(value);revision.update(observationId='kills-revision',sourceRevision=2)
+        revision['scoreboard']['rows'][0]['nativeCounters']['weapons'][0]['counts']['kills']=2
+        self.add(revision)
+        self.assertEqual(self.service.public('players/'+pid)['totals']['totals']['combat.kills'],26)
+
+    def test_native_kills_never_replace_displayed_kills_or_invent_missing_zero(self):
+        base,value=self.gun_game()
+        value['scoreboard']['columns'].append('Kills')
+        for row in value['scoreboard']['rows']:row['cells'].append('0')
+        human=lambda v:next(p for p in consolidate([base,v])['participants'] if not p['isBot'])
+        self.assertEqual(human(value)['metrics']['combat.kills'],0)
+        value['scoreboard']['rows'][0]['cells'][-1]='unknown'
+        self.assertNotIn('combat.kills',human(value)['metrics'])
+        value['scoreboard']['columns'].pop()
+        for row in value['scoreboard']['rows']:row['cells'].pop()
+        del value['scoreboard']['rows'][0]['nativeCounters']
+        self.assertNotIn('combat.kills',human(value)['metrics'])
+
+    def test_kills_require_verified_gun_game_context_and_ffa_scoreboard(self):
+        _,value=self.gun_game()
+        for change in [lambda v:v['scoreboard'].update(isFreeForAll=False),
+                       lambda v:v['scoreboard'].update(modeName='Team Deathmatch'),
+                       lambda v:v['scoreboard']['rows'][0]['nativeCounters']['context'].update(gameMode='PortalWarsGameVariant:GV_Deathmatch_Team_1round_Default'),
+                       lambda v:v['scoreboard']['rows'][0]['nativeCounters']['context'].update(variantCategory='VariantCategory.Arena.Deathmatch')]:
+            invalid=copy.deepcopy(value);change(invalid)
+            with self.subTest(change=change),self.assertRaises(Problem):validate(invalid)
+
     def test_arena_biome_context_reaches_public_stats_without_losing_its_scope(self):
         self.base['mode'] = {'family':'arena_royale','rulesScope':'unknown'}
         self.base['modeEvidence'] = ['Hangman']

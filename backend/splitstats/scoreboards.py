@@ -62,6 +62,9 @@ def validate_scoreboard(value):
         if "nativeCounters" in row:
             from .native_counters import validate as validate_counters
             validate_counters(row["nativeCounters"], row.get("gameTeamId"))
+            if any("kills" in w["counts"] for w in row["nativeCounters"]["weapons"]):
+                require(value["isFreeForAll"] and value.get("modeName") == "Gun Game",
+                        "Native kills require a Gun Game FFA scoreboard.")
         identifier(row["rowId"])
         require(row["rowId"] not in ids, "Duplicate scoreboard row.")
         ids.add(row["rowId"])
@@ -143,7 +146,13 @@ def enrich(observation, base):
             metrics["royale.wins"] = int(row["gameTeamId"] == royale_winner)
         if "nativeCounters" in row:
             from .native_counters import metrics as counter_metrics
-            metrics.update(counter_metrics(row["nativeCounters"]))
+            native = counter_metrics(row["nativeCounters"])
+            # The verified Gun Game store fills an omitted kill column. It
+            # must not overwrite a displayed value (including zero), repair
+            # malformed/duplicate columns, or change any other mode's kills.
+            if "Kills" in evidence["columns"]:
+                native.pop("combat.kills", None)
+            metrics.update(native)
         return metrics
     for participant in base["participants"]:
         key = name_key(participant["displayName"])
