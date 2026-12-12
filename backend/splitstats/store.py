@@ -18,6 +18,9 @@ class MemoryStore:
     def get(self, pk, sk="META"):
         return copy.deepcopy(self.items.get((pk, sk)))
 
+    def get_many(self, keys):
+        return {key: self.get(*key) for key in dict.fromkeys(keys)}
+
     def put(self, pk, sk, value, absent=False):
         if absent and (pk, sk) in self.items:
             return False
@@ -72,6 +75,27 @@ class AwsStore:
             "Item"
         )
         return json.loads(item["data"]) if item else None
+
+    def get_many(self, keys):
+        """Bounded consistent batch reads; retain missing keys as unknown."""
+        keys = list(dict.fromkeys(keys))
+        values = {key: None for key in keys}
+        for offset in range(0, len(keys), 100):
+            pending = {self.table.name: {
+                "Keys": [{"pk": pk, "sk": sk} for pk, sk in keys[offset:offset + 100]],
+                "ConsistentRead": True,
+            }}
+            for attempt in range(6):
+                response = self.table.meta.client.batch_get_item(RequestItems=pending)
+                for item in response.get("Responses", {}).get(self.table.name, []):
+                    values[(item["pk"], item["sk"])] = json.loads(item["data"])
+                pending = response.get("UnprocessedKeys", {})
+                if not pending:
+                    break
+                if attempt == 5:
+                    raise Problem(503, "Profile batch read is busy.")
+                time.sleep(min(.05 * 2 ** attempt, .5))
+        return values
 
     def _check(self):
         if not self.owner:

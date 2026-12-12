@@ -221,7 +221,17 @@ class Service:
                     receipt["status"] = "received"
                     receipt["reason"] = "Awaiting game-log observation."
                 else:
-                    self._index(mid, match, receipt["receivedAt"])
+                    # Persist the contribution boundary before expensive public
+                    # projections. A timed-out retry resumes dirty scopes rather
+                    # than re-dirtying scopes already published successfully.
+                    revision = digest(match)
+                    if receipt.get("indexedRevision") != revision:
+                        self._index(mid, match, receipt["receivedAt"], publish=False)
+                        receipt["indexedRevision"] = revision
+                        self.store.put(key, oid, receipt)
+                    if not self.store.query("REBUILD#" + self.guild):
+                        self._publish_dirty()
+                    self._finish_waiting_receipts(mid, match)
                     receipt["status"] = (
                         "published" if match["eligible"] else "needs_review"
                     )
@@ -347,7 +357,7 @@ class Service:
     def _identity_fields(profile):
         return {"identityStatus": "unlinked", "identityBasis": profile["identityBasis"]} if profile.get("identityStatus") == "unlinked" else {}
 
-    def _index(self, mid, m, received):
+    def _index(self, mid, m, received, publish=True):
         scope = m.get("scope", "community")
         mode = m["mode"]["family"]
         rules = m["mode"]["rulesScope"]
@@ -486,7 +496,7 @@ class Service:
         else:
             for s in recent_scopes:
                 self.store.delete("MODEMATCHES#" + self.guild + "#" + s, mid)
-        if not self.store.query("REBUILD#" + self.guild):
+        if publish and not self.store.query("REBUILD#" + self.guild):
             self._publish_dirty()
         record = self.store.get("MATCHES#" + self.guild, mid)
         record["modeScope"] = mode_scope
@@ -496,7 +506,11 @@ class Service:
         if m.get("event"):
             e = m["event"]
             self.store.put("EVENTS#" + self.guild, e["id"], {**e, "scope": scope})
-        # Revisit enrichments that arrived first, without relying on queue order.
+        if publish:
+            self._finish_waiting_receipts(mid, m)
+
+    def _finish_waiting_receipts(self, mid, m):
+        # Revisit enrichments that arrived first only after publishing succeeds.
         for oid, _ in self.store.query("MATCHOBS#" + self.guild + "#" + mid):
             rec = self.store.get("RECEIPTS#" + self.guild, oid)
             if (
@@ -511,8 +525,12 @@ class Service:
                     self.store.delete("PENDING#" + self.guild, oid)
 
     def _publish_dirty(self):
+        # Historical match outcomes and peer identities do not change while the
+        # guild lease is held. Reuse them across all-time/season/mode views;
+        # never retain this cache beyond the current publication attempt.
+        calculations, people = {}, {}
         for scope, dirty in self.store.query("DIRTY#" + self.guild):
-            self._publish(scope, dirty["players"])
+            self._publish(scope, dirty["players"], calculations, people)
             self.store.delete("DIRTY#" + self.guild, scope)
 
     def _contribute(self, pid, scope, mid, current):
@@ -643,10 +661,13 @@ class Service:
                 self.store.put('PUBLICMODES#'+self.guild, scope, {**ref, 'path':path, 'dataRevision':updated['dataRevision'], 'computedAt':updated['computedAt']})
             return {'scope':scope, 'apply':apply, 'changed':changed, 'boards':len(boards)}
 
-    def _publish(self, scope, players):
+    def _publish(self, scope, players, cache=None, people_cache=None):
         totals = []
-        for pid, t in self.store.query("TOTALS#" + self.guild + "#" + scope):
-            profile = self.store.get("PLAYERS#" + self.guild, pid)
+        source_totals = self.store.query("TOTALS#" + self.guild + "#" + scope)
+        profile_key = "PLAYERS#" + self.guild
+        profiles = self.store.get_many([(profile_key, pid) for pid, _ in source_totals])
+        for pid, t in source_totals:
+            profile = profiles.get((profile_key, pid))
             if not profile:
                 continue
             t = {**t, "displayName": profile_name(profile), **self._identity_fields(profile)}
@@ -656,10 +677,16 @@ class Service:
         totals = [t for t in totals if not match_only(t['displayName'])]
         revision = digest(totals)[:20]
         computed = self.now()
-        cache, people_cache = {}, {}
+        cache = {} if cache is None else cache
+        people_cache = {} if people_cache is None else people_cache
+        people_cache.update({
+            pid: ({"displayName": profile_name(profile), **self._identity_fields(profile)}
+                  if profile and not match_only(profile_name(profile)) else None)
+            for (_, pid), profile in profiles.items()
+        })
         for pid in sorted(players):
             t = next((x for x in totals if x["playerId"] == pid), None)
-            profile = self.store.get("PLAYERS#" + self.guild, pid)
+            profile = profiles.get((profile_key, pid))
             if not profile or match_only(profile_name(profile)):
                 self.store.delete('PUBLICPLAYER#'+self.guild+'#'+pid, scope)
                 continue
@@ -709,8 +736,8 @@ class Service:
                 row["rank"] = rank
                 previous = row["value"]
             boards[metric] = rows
-        profiles = [self.store.get('PUBLICPLAYER#'+self.guild+'#'+row['playerId'], scope) for row in totals]
-        boards.update(calculated_boards([p for p in profiles if p]))
+        public_profiles = self.store.get_many([('PUBLICPLAYER#'+self.guild+'#'+row['playerId'], scope) for row in totals])
+        boards.update(calculated_boards([p for p in public_profiles.values() if p]))
         revision = digest([totals, boards])[:20]
         recent = sorted(
             (v for _, v in self.store.query("MODEMATCHES#" + self.guild + "#" + scope)),

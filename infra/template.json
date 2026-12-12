@@ -291,6 +291,7 @@
                   "Effect": "Allow",
                   "Action": [
                     "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
                     "dynamodb:PutItem",
                     "dynamodb:DeleteItem",
                     "dynamodb:Query",
@@ -457,7 +458,7 @@
           ]
         },
         "Timeout": 120,
-        "MemorySize": 256,
+        "MemorySize": 1024,
         "LoggingConfig": {
           "LogGroup": {
             "Ref": "WorkerLogs"

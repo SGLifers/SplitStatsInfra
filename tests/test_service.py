@@ -184,6 +184,36 @@ class ServiceTests(unittest.TestCase):
             self.s.public("players/" + pid)["totals"]["totals"]["matches"], 1
         )
 
+    def test_publication_retry_keeps_completed_scopes_and_index_checkpoint(self):
+        pid = self.link()
+        original = self.s._publish
+        published = []
+        def fail_second_scope(scope, players, *caches):
+            if published:
+                raise RuntimeError("simulated timeout after first scope")
+            original(scope, players, *caches)
+            published.append(scope)
+        self.s._publish = fail_second_scope
+        self.s.receive(observation(), "host")
+        with self.assertRaises(RuntimeError):
+            self.drain()
+        receipt = self.store.get("RECEIPTS#guild", "obs-1")
+        self.assertIn("indexedRevision", receipt)
+        self.assertEqual(receipt["status"], "processing")
+        self.assertNotIn(published[0], dict(self.store.query("DIRTY#guild")))
+        resumed = []
+        def publish(scope, players, *caches):
+            resumed.append(scope)
+            return original(scope, players, *caches)
+        self.s._publish = publish
+        self.s._index = lambda *args, **kwargs: self.fail("Committed indexing was repeated")
+        self.s.reconcile()
+        self.drain()
+        self.assertNotIn(published[0], resumed)
+        self.assertEqual(self.s.receipt("obs-1", "host")["status"], "published")
+        self.assertFalse(self.store.query("DIRTY#guild"))
+        self.assertEqual(self.s.public("players/" + pid)["totals"]["totals"]["matches"], 1)
+
     def test_incomplete_client_no_outcome_and_authority_loss_never_rank(self):
         pid = self.link()
         for n, update in enumerate(
