@@ -166,6 +166,15 @@ class Service:
 
     def process(self, message):
         self.available()
+        # Reconciliation and SQS redelivery can leave many copies of a finished
+        # observation. They must not contend with new indexing for the guild
+        # lease or consume repeated busy retries before being acknowledged.
+        if message.get("kind") != "admin":
+            oid = identifier(message.get("id"))
+            receipt = self.store.get("RECEIPTS#" + self.guild, oid)
+            if receipt and receipt["status"] in ("published", "rejected", "needs_review"):
+                self.store.delete("PENDING#" + self.guild, oid)
+                return receipt
         with self.store.lock(self.guild):
             self.available()
             if message.get("kind") == "admin":

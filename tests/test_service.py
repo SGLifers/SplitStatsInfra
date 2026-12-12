@@ -214,6 +214,20 @@ class ServiceTests(unittest.TestCase):
         self.assertFalse(self.store.query("DIRTY#guild"))
         self.assertEqual(self.s.public("players/" + pid)["totals"]["totals"]["matches"], 1)
 
+    def test_terminal_duplicates_do_not_contend_for_index_lease(self):
+        self.add(observation())
+        self.store.put("PENDING#guild", "obs-1", {"kind": "observation", "id": "obs-1"})
+        original = self.store.lock
+        self.store.lock = lambda *_: self.fail("A completed duplicate acquired the index lease")
+        try:
+            self.assertEqual(self.s.process({"kind":"observation", "id":"obs-1"})["status"], "published")
+            self.assertIsNone(self.store.get("PENDING#guild", "obs-1"))
+        finally:
+            self.store.lock = original
+        self.s.initial_paused = True
+        with self.assertRaises(Problem):
+            self.s.process({"kind":"observation", "id":"obs-1"})
+
     def test_incomplete_client_no_outcome_and_authority_loss_never_rank(self):
         pid = self.link()
         for n, update in enumerate(
