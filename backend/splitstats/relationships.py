@@ -86,4 +86,4 @@ def relationship_summary(contributions, people):
 
 
 def public_recent(row):
-    return {key: value for key, value in row.items() if key != 'relationships'}
+    return {key: value for key, value in row.items() if key not in ('relationships','weaponStats')}

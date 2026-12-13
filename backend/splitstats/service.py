@@ -465,6 +465,7 @@ class Service:
                         "displayName": profile_name(self.store.get('PLAYERS#'+self.guild,pid)) or p['displayName'],
                         "outcome": player_outcome(m, p),
                         "relationships": relationships.get(pid, {}),
+                        **({'weaponStats':p['weaponStats']} if 'weaponStats' in p else {}),
                         "pair": (
                             [
                                 p["metrics"]["combat.kills"],
@@ -493,6 +494,7 @@ class Service:
                     "team": p.get("team"),
                     **({"teamIndex":p["teamIndex"]} if "teamIndex" in p else {}),
                     "medalsKnown": p["medalsKnown"],
+                    **({'weaponStats':p['weaponStats']} if 'weaponStats' in p else {}),
                     **({"playerId": pid, **self._identity_fields(self.store.get("PLAYERS#" + self.guild, pid) or {})}
                        if (pid := identities[p["id"]]) and participants.get(pid) is p and not match_only(p['displayName']) else {}),
                 }
@@ -613,8 +615,32 @@ class Service:
         views = profile_views(contributions)
         for key, segment in views['segments'].items():
             segment['relationships'] = relationship_summary([row for row in contributions if playlist(row) == key], people)
-        return {'ratios':paired_totals(contributions), **views,
+        from .weapons import summarize as weapon_summary
+        return {'ratios':paired_totals(contributions), **views, 'weaponStats':weapon_summary(contributions),
                 'relationships':relationship_summary(contributions, people)}
+
+    def _weapon_matches(self, matches, scope, player_id=None):
+        """Batch-read at most ten public match projections, never private archives.
+
+        Keep weapon arrays out of repeated per-profile recent-history copies.
+        Also makes a weapon-only historical refresh visible without rebuilding boards.
+        """
+        from .weapons import public_match
+        key='MODEMATCHES#'+self.guild+'#'+scope
+        documents=self.store.get_many([(key,m['id']) for m in matches[:10]])
+        result=[]
+        for match in matches[:10]:
+            value=json.loads(canonical(match));record=documents.get((key,match['id'])) or {}
+            def attach(target, pid=None):
+                candidates=[p for p in record.get('players',[]) if (p.get('playerId')==pid if pid else
+                    p.get('displayName')==target.get('displayName') and p.get('teamIndex')==target.get('teamIndex'))]
+                if len(candidates)==1 and isinstance(candidates[0].get('weaponStats'),list):
+                    target['weaponStats']=public_match(candidates[0]['weaponStats'])
+            if player_id:attach(value,player_id)
+            else:
+                for p in value.get('players',[]):attach(p,p.get('playerId'))
+            result.append(value)
+        return result
 
     def refresh_player_ratios(self, scope='community', after='', limit=20, apply=False, backup=None, calculations=None):
         """Bounded projection-only refresh; observations, totals and identities stay intact."""
@@ -1028,8 +1054,11 @@ class Service:
             require(p and not match_only(profile_name(private or p)), "Player not found.", 404)
             if len(parts) == 3:
                 require(parts[2] == "matches", "Not found.", 404)
+                selected=q.get('playlist','global')
+                require(selected in ('global','arena','arena_royale'),'Unknown player playlist.')
+                recent=p['recent'] if selected=='global' else p.get('segments',{}).get(selected,{}).get('recent',[])
                 return {
-                    "matches": p["recent"][:10],
+                    "matches": self._weapon_matches(recent,scope,parts[1]),
                     "dataRevision": p["dataRevision"],
                     "computedAt": p["computedAt"],
                 }
@@ -1063,7 +1092,7 @@ class Service:
             doc = json.loads(self.store.read_archive(ref["path"]))
             if path != "leaderboards":
                 return {
-                    "matches": doc["recent"][:10],
+                    "matches": self._weapon_matches(doc["recent"],mode_scope),
                     "computedAt": doc["computedAt"],
                     "dataRevision": doc["dataRevision"],
                 }

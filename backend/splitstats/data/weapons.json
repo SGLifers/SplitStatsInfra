@@ -1,0 +1,166 @@
+{
+  "loadoutitem:093cd5e84afb38b00866688e0b862460": {
+    "name": "Fists",
+    "kind": "weapon"
+  },
+  "loadoutitem:1624541849340fa32bdcc3a8a79ce96e": {
+    "name": "BFB",
+    "kind": "weapon"
+  },
+  "loadoutitem:f323f86e4841627c5922b6874f33dfd5": {
+    "name": "Fubar",
+    "kind": "weapon"
+  },
+  "loadoutitem:3ed7020944c2a6b92bb9348b8f4f9655": {
+    "name": "Railgun",
+    "kind": "weapon"
+  },
+  "loadoutitem:eafc0eb7484e50ca47273481afc5f8b4": {
+    "name": "Splitstream",
+    "kind": "weapon"
+  },
+  "loadoutitem:334e5e8e444a78cb1a9fc8b54d9567a7": {
+    "name": "Deadbolt",
+    "kind": "weapon"
+  },
+  "loadoutitem:4fd26655489af9197643659ab93c36b4": {
+    "name": "Borealis",
+    "kind": "weapon"
+  },
+  "loadoutitem:8f265b1443cfe66e8125f6b4c19c3089": {
+    "name": "Gravitas",
+    "kind": "weapon"
+  },
+  "loadoutitem:a6ca3a394267c5247e093b80ce95b37f": {
+    "name": "Orion",
+    "kind": "weapon"
+  },
+  "loadoutitem:16415bce4c100db0918cd5a08d534b55": {
+    "name": "Tempo",
+    "kind": "weapon"
+  },
+  "loadoutitem:4c4ead1642b6de34e8e6c6a3be96dc42": {
+    "name": "Pulse",
+    "kind": "weapon"
+  },
+  "loadoutitem:706b0e254a33cc7e50d537b0c3c004df": {
+    "name": "Cadence",
+    "kind": "weapon"
+  },
+  "loadoutitem:9afd24304e6ef969609045973ce84515": {
+    "name": "Blitz",
+    "kind": "weapon"
+  },
+  "loadoutitem:9dfc96de495035cc7efdb6bada9517c3": {
+    "name": "Sprinter",
+    "kind": "weapon"
+  },
+  "loadoutitem:52d28de2429671ab2dc3ec99135e1745": {
+    "name": "Velocity",
+    "kind": "weapon"
+  },
+  "loadoutitem:03c5c8614ece7fdbcb44d2ace50e90c8": {
+    "name": "Synapse",
+    "kind": "weapon"
+  },
+  "loadoutitem:db76f68e45e64bee07c9e78fcda6e30c": {
+    "name": "Quantum",
+    "kind": "weapon"
+  },
+  "loadoutitem:bdf7143c4fc4c5745926e983eb770937": {
+    "name": "Hyperline",
+    "kind": "weapon"
+  },
+  "loadoutitem:ac9e56d4450dc5effe44e69543643d9b": {
+    "name": "Charger",
+    "kind": "weapon"
+  },
+  "loadoutitem:13cdc34e4a9a5c7ed22de89ef6b11524": {
+    "name": "Phasma",
+    "kind": "weapon"
+  },
+  "loadoutitem:82e266d1442dfe08ab3503bcfd9c7427": {
+    "name": "Strata",
+    "kind": "weapon"
+  },
+  "loadoutitem:7ec8fd884fd4a55b15c26b9e22dc7863": {
+    "name": "Trailblazer",
+    "kind": "weapon"
+  },
+  "loadoutitem:77926c144cb729a4f31514a7979bdbb4": {
+    "name": "Jackhammer",
+    "kind": "weapon"
+  },
+  "loadoutitem:94dde78b465e5444c7dc769c6aee0e9d": {
+    "name": "Warden",
+    "kind": "weapon"
+  },
+  "loadoutitem:c1f6df674aa59a0aa2103ca6e33a30b2": {
+    "name": "Plow",
+    "kind": "weapon"
+  },
+  "loadoutitem:f17350b347ae9893d7a545ac8be3fa87": {
+    "name": "Rattler",
+    "kind": "weapon"
+  },
+  "loadoutitem:18e2e1cf42165c509c86a88d5569e8e9": {
+    "name": "Barrage",
+    "kind": "weapon"
+  },
+  "loadoutitem:d4376c6d4feae3ebc7cba9af14e2b199": {
+    "name": "Blink",
+    "kind": "weapon"
+  },
+  "loadoutitem:1848dabd4ed821d6c97922ae2744032d": {
+    "name": "Punch",
+    "kind": "weapon"
+  },
+  "loadoutitem:9d7c48984e9f29144c43d595dea27fba": {
+    "name": "Juke",
+    "kind": "weapon"
+  },
+  "loadoutitem:205a5f104273bcbf88c727b2297ce8a3": {
+    "name": "Helios",
+    "kind": "weapon"
+  },
+  "loadoutitem:5cb0ebf044ffcc45938264bcbba9a489": {
+    "name": "Coil",
+    "kind": "weapon"
+  },
+  "loadoutitem:290d567844c212cfd969ca9cca699219": {
+    "name": "Tetra",
+    "kind": "weapon"
+  },
+  "loadoutitem:e50282264f031929f702a58a9c7dd74d": {
+    "name": "Slinger",
+    "kind": "weapon"
+  },
+  "loadoutitem:9865aa4e4cbc8af97515f59653ba4516": {
+    "name": "Goliath",
+    "kind": "weapon"
+  },
+  "loadoutitem:756ed1084df238171bb643b9f2975a79": {
+    "name": "Snare",
+    "kind": "weapon"
+  },
+  "loadoutitem:b1efd17544e867f4c7435cb0f75d3e62": {
+    "name": "EMP",
+    "kind": "equipment"
+  },
+  "loadoutitem:b231c0ee419e1eb575e26d8469a8581b": {
+    "name": "Porta-Portal",
+    "kind": "equipment"
+  },
+  "loadoutitem:03ceddbd4b1efe7981c337aae205a00d": {
+    "name": "Shock Disc",
+    "kind": "equipment"
+  },
+  "loadoutitem:685dc5c44bc47ef37a291485b8fa9794": {
+    "name": "Sticky Grenade",
+    "kind": "equipment"
+  },
+  "loadoutitem:d323279c41971ce5e3942db5a2b2901b": {
+    "name": "Stim Shot",
+    "kind": "equipment"
+  }
+}

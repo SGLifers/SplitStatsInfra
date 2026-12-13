@@ -162,6 +162,7 @@ def enrich(observation, base):
         row = matches[0]
         participants.append({"id": participant["id"], "displayName": participant["displayName"],
                              "isBot": row["isBot"], "metrics": metrics_for(row),
+                             **weapon_evidence(row, evidence),
                              **({"team":row.get("teamName", "Team " + str(row["teamIndex"])), "teamIndex":row["teamIndex"]} if not ffa else {})})
     # Arena outcomes omit player score rows and may never name a zero-medal
     # player. A validated native roster can establish an observed participant,
@@ -173,7 +174,7 @@ def enrich(observation, base):
                 continue
             additional.append({"id": "scoreboard_" + digest(row["rowId"])[:24],
                                "displayName": row["gameName"], "isBot": row["isBot"]})
-            participants.append({**additional[-1], "metrics": metrics_for(row),
+            participants.append({**additional[-1], "metrics": metrics_for(row), **weapon_evidence(row, evidence),
                                  **({"team":row.get("teamName", "Team " + str(row["teamIndex"])), "teamIndex":row["teamIndex"]} if not ffa else {})})
     result = copy.deepcopy(observation)
     result["participants"] = participants
@@ -203,3 +204,10 @@ def enrich(observation, base):
         for row in evidence['rows'] if 'gameTeamId' in row and 'teamName' in row
     }
     return result
+
+
+def weapon_evidence(row, scoreboard):
+    if row.get('isBot') is not False or 'nativeCounters' not in row:
+        return {}
+    from .weapons import evidence
+    return {'weaponStats':evidence(row['nativeCounters'], allow_kills='Kills' not in scoreboard['columns'])}

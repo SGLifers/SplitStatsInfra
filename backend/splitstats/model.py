@@ -451,6 +451,9 @@ def consolidate(observations):
             elif len(values) > 1:
                 p["metrics"][key] = None
                 p["metricStatus"][key] = "conflicted"
+        if 'weaponStats' in native_row:
+            from .weapons import known
+            p['weaponStats'] = known(native_row['weaponStats'], p['metrics'])
         p["medalsKnown"] = p["id"] in base_ids and not any(
             m.get("participantId") is None
             and m.get("displayName") is not None
