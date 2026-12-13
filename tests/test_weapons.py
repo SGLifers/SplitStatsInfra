@@ -1,14 +1,32 @@
 import copy
+import json
 import unittest
 import test_native_counters as native_tests
 from splitstats.model import digest
 from splitstats.weapons import summarize
 from splitstats.weapon_refresh import refresh, refresh_profiles
+from splitstats.api import Api
 
 
 class WeaponTests(unittest.TestCase):
     setUp = native_tests.CounterTests.setUp
     add = native_tests.CounterTests.add
+
+    def test_http_player_playlist_history_and_filter_boundaries(self):
+        self.add(self.base);self.add(self.value)
+        pid=self.service.public('players')['players'][0]['playerId']
+        api=Api(self.service,None)
+        def get(suffix,query):
+            return api.handle({'rawPath':'/v1/stats/'+suffix,'requestContext':{'http':{'method':'GET'}},'queryStringParameters':query})
+        for season in ({},{'season':'initial'}):
+            for selected in ('global','arena','arena_royale'):
+                query={**season,'playlist':selected}
+                response=get('players/'+pid+'/matches',query)
+                self.assertEqual(response['statusCode'],200,response['body'])
+                self.assertEqual(json.loads(response['body']),self.service.public('players/'+pid+'/matches',query))
+        self.assertEqual(get('players/'+pid+'/matches',{'playlist':'invalid'})['statusCode'],400)
+        self.assertEqual(get('players/'+pid+'/matches',{'cursor':'next'})['statusCode'],400)
+        self.assertEqual(get('modes/tdm/matches',{'playlist':'arena'})['statusCode'],400)
 
     def test_native_weapon_kills_remain_limited_to_verified_gun_game_without_kill_column(self):
         base,value=native_tests.CounterTests.gun_game(self)

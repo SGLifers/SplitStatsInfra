@@ -117,7 +117,8 @@ class Api:
                 query = event.get("queryStringParameters") or {}
                 suffix = path[len("/v1/stats/") :]
                 if suffix.endswith("/matches"):
-                    require(set(query) <= {"season"}, "Recent history has no pagination or arbitrary filters.")
+                    allowed = {"season", "playlist"} if suffix.startswith("players/") else {"season"}
+                    require(set(query) <= allowed, "Recent history has no pagination or arbitrary filters.")
                 return reply(200, self.service.public(suffix, query), True)
             raw = event.get("body", "")
             require(
