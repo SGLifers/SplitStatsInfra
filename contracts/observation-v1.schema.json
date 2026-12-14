@@ -505,9 +505,109 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 1000000000000
+                            },
+                            "headshotKills": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000000
                             }
                           }
                         }
+                      }
+                    }
+                  }
+                }
+              },
+              "nativeMatchStats": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "profile",
+                  "context",
+                  "counts"
+                ],
+                "properties": {
+                  "profile": {
+                    "const": "gf1047-match-counts-v1"
+                  },
+                  "context": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "team",
+                      "gameMode",
+                      "variantCategory",
+                      "map",
+                      "mapCategory",
+                      "faction"
+                    ],
+                    "properties": {
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "gameMode": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "variantCategory": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "map": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "mapCategory": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "faction": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "platform": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "biome": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    }
+                  },
+                  "counts": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": false,
+                    "properties": {
+                      "mvps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "teamMvps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "bestOnTeam": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "teabags": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000000
                       }
                     }
                   }

@@ -54,7 +54,7 @@ def validate_scoreboard(value):
         required_row = {
             "rowId", "gameName", "isBot", "teamIndex", "cells"
         }
-        require(isinstance(row, dict) and required_row <= set(row) <= required_row | {"teamName", "gameTeamId", "nativeCounters"}, "Invalid native scoreboard row.")
+        require(isinstance(row, dict) and required_row <= set(row) <= required_row | {"teamName", "gameTeamId", "nativeCounters", "nativeMatchStats"}, "Invalid native scoreboard row.")
         if "teamName" in row:
             label(row["teamName"])
         if "gameTeamId" in row:
@@ -65,6 +65,12 @@ def validate_scoreboard(value):
             if any("kills" in w["counts"] for w in row["nativeCounters"]["weapons"]):
                 require(value["isFreeForAll"] and value.get("modeName") == "Gun Game",
                         "Native kills require a Gun Game FFA scoreboard.")
+        if "nativeMatchStats" in row:
+            from .native_match_stats import validate as validate_match_stats
+            validate_match_stats(row["nativeMatchStats"], row.get("gameTeamId"))
+            if "nativeCounters" in row:
+                require(row["nativeMatchStats"]["context"] == row["nativeCounters"]["context"],
+                        "Native counter contexts disagree.")
         identifier(row["rowId"])
         require(row["rowId"] not in ids, "Duplicate scoreboard row.")
         ids.add(row["rowId"])
@@ -80,6 +86,12 @@ def validate_scoreboard(value):
     for index in {r["teamIndex"] for r in rows}:
         require(len({r.get("teamName") for r in rows if r["teamIndex"] == index}) == 1, "Inconsistent scoreboard team names.")
         require(len({r.get("gameTeamId") for r in rows if r["teamIndex"] == index}) == 1, "Inconsistent game team IDs.")
+    require(sum(r.get("nativeMatchStats",{}).get("counts",{}).get("mvps",0) for r in rows)<=1,
+            "More than one native match MVP.")
+    for group in {r["teamIndex"] for r in rows}:
+        for key in ("teamMvps", "bestOnTeam"):
+            require(sum(r.get("nativeMatchStats",{}).get("counts",{}).get(key,0)
+                        for r in rows if r["teamIndex"]==group)<=1, "More than one native team MVP.")
     groups = {(r['teamIndex'],r['gameTeamId']) for r in rows if 'gameTeamId' in r}
     require(len({g[1] for g in groups}) == len(groups), "Duplicate game team ID across scoreboard groups.")
 
@@ -153,6 +165,9 @@ def enrich(observation, base):
             if "Kills" in evidence["columns"]:
                 native.pop("combat.kills", None)
             metrics.update(native)
+        if "nativeMatchStats" in row:
+            from .native_match_stats import metrics as match_metrics
+            metrics.update(match_metrics(row["nativeMatchStats"]))
         return metrics
     for participant in base["participants"]:
         key = name_key(participant["displayName"])

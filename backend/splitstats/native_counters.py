@@ -3,7 +3,7 @@ import re
 
 PROFILE = "gf1047-weapon-counts-v1"
 COUNTERS = {
-    "kills": "combat.kills",
+    "kills": "combat.kills", "headshotKills": "combat.headshot_kills",
     "assists": "combat.assists", "shotsFired": "combat.shots_fired",
     "hits": "combat.hits", "precisionHits": "combat.precision_hits",
     "reloads": "combat.reloads", "portalsFired": "portals.fired",
@@ -17,24 +17,8 @@ def validate(value, game_team_id=None):
     from .model import require, label
     require(isinstance(value, dict) and set(value) == {"profile", "context", "weapons"}
             and value["profile"] == PROFILE, "Invalid native counter profile.")
+    validate_context(value["context"], game_team_id)
     context = value["context"]
-    require(isinstance(context, dict) and CONTEXT <= set(context) <= CONTEXT | {"platform", "biome"},
-            "Invalid native counter context.")
-    for text in context.values():
-        label(text, 256)
-        require(bool(text.strip()), "Empty native context value.")
-    require(bool(re.fullmatch(r"0|[1-9][0-9]{0,2}", context["team"]))
-            and int(context["team"]) <= 255, "Invalid native counter team.")
-    require(game_team_id is None or int(context["team"]) == game_team_id,
-            "Native counter team mismatch.")
-    require(context["gameMode"].startswith("PortalWarsGameVariant:GV_")
-            and context["map"].startswith("GF1047MapData:"), "Invalid native match context.")
-    if "biome" in context:
-        require(context["gameMode"].startswith("PortalWarsGameVariant:GV_Hangman_")
-                and context["map"].startswith("GF1047MapData:MapData_Hangman")
-                and context["mapCategory"] == "MapCategory.Hangman"
-                and context["variantCategory"] == "VariantCategory.Hangman",
-                "Biome context requires Arena Royale.")
     weapons = value["weapons"]
     require(isinstance(weapons, list) and 1 <= len(weapons) <= 64, "Invalid native weapon count.")
     seen, totals = set(), {}
@@ -71,3 +55,24 @@ def metrics(value):
             metric = COUNTERS[key]
             totals[metric] = totals.get(metric, 0) + count
     return totals
+
+
+def validate_context(context, game_team_id=None):
+    from .model import require, label
+    require(isinstance(context, dict) and CONTEXT <= set(context) <= CONTEXT | {"platform", "biome"},
+            "Invalid native counter context.")
+    for text in context.values():
+        label(text, 256)
+        require(bool(text.strip()), "Empty native context value.")
+    require(bool(re.fullmatch(r"0|[1-9][0-9]{0,2}", context["team"]))
+            and int(context["team"]) <= 255, "Invalid native counter team.")
+    require(game_team_id is None or int(context["team"]) == game_team_id,
+            "Native counter team mismatch.")
+    require(context["gameMode"].startswith("PortalWarsGameVariant:GV_")
+            and context["map"].startswith("GF1047MapData:"), "Invalid native match context.")
+    if "biome" in context:
+        require(context["gameMode"].startswith("PortalWarsGameVariant:GV_Hangman_")
+                and context["map"].startswith("GF1047MapData:MapData_Hangman")
+                and context["mapCategory"] == "MapCategory.Hangman"
+                and context["variantCategory"] == "VariantCategory.Hangman",
+                "Biome context requires Arena Royale.")

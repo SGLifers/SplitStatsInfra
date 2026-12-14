@@ -16,6 +16,11 @@ METRICS = {
     "matches": ("Recorded matches", "count"),
     "medals.total": ("Medals", "count"),
     "combat.kills": ("Kills", "count"),
+    "combat.headshot_kills": ("Headshot kills", "count"),
+    "performance.mvps": ("MVPs", "count"),
+    "performance.team_mvps": ("Team MVPs", "count"),
+    "performance.best_on_team": ("Best on team", "count"),
+    "social.teabags": ("Teabags", "count"),
     "combat.deaths": ("Deaths", "count"),
     "combat.damage": ("Damage", "points"),
     "combat.assists": ("Assists", "count"),
@@ -254,7 +259,8 @@ def validate(value):
             require(
                 metric in METRICS and metric not in ("matches", "medals.total", "royale.wins",
                     "combat.assists", "combat.shots_fired", "combat.hits", "combat.precision_hits",
-                    "combat.reloads", "portals.fired", "portals.placed"),
+                    "combat.reloads", "portals.fired", "portals.placed", "combat.headshot_kills",
+                    "performance.mvps", "performance.team_mvps", "performance.best_on_team", "social.teabags"),
                 "Unknown source metric.",
             )
             require(

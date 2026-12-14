@@ -3,9 +3,9 @@ import json
 from pathlib import Path
 
 CATALOG = json.loads((Path(__file__).parent / 'data' / 'weapons.json').read_text())
-FIELDS = {'kills', 'assists', 'shotsFired', 'hits', 'precisionHits', 'reloads'}
+FIELDS = {'kills', 'assists', 'shotsFired', 'hits', 'precisionHits', 'reloads', 'headshotKills'}
 METRICS = {'kills':'combat.kills', 'assists':'combat.assists', 'shotsFired':'combat.shots_fired',
-           'hits':'combat.hits', 'precisionHits':'combat.precision_hits', 'reloads':'combat.reloads'}
+           'hits':'combat.hits', 'precisionHits':'combat.precision_hits', 'reloads':'combat.reloads','headshotKills':'combat.headshot_kills'}
 MAX_PUBLIC_ITEMS = 128
 
 
