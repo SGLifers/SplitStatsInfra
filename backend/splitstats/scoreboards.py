@@ -62,9 +62,6 @@ def validate_scoreboard(value):
         if "nativeCounters" in row:
             from .native_counters import validate as validate_counters
             validate_counters(row["nativeCounters"], row.get("gameTeamId"))
-            if any("kills" in w["counts"] for w in row["nativeCounters"]["weapons"]):
-                require(value["isFreeForAll"] and value.get("modeName") == "Gun Game",
-                        "Native kills require a Gun Game FFA scoreboard.")
         if "nativeMatchStats" in row:
             from .native_match_stats import validate as validate_match_stats
             validate_match_stats(row["nativeMatchStats"], row.get("gameTeamId"))
@@ -162,7 +159,7 @@ def enrich(observation, base):
             # The verified Gun Game store fills an omitted kill column. It
             # must not overwrite a displayed value (including zero), repair
             # malformed/duplicate columns, or change any other mode's kills.
-            if "Kills" in evidence["columns"]:
+            if "Kills" in evidence["columns"] or not native_kill_fallback(row, evidence):
                 native.pop("combat.kills", None)
             metrics.update(native)
         if "nativeMatchStats" in row:
@@ -225,4 +222,24 @@ def weapon_evidence(row, scoreboard):
     if row.get('isBot') is not False or 'nativeCounters' not in row:
         return {}
     from .weapons import evidence
-    return {'weaponStats':evidence(row['nativeCounters'], allow_kills='Kills' not in scoreboard['columns'])}
+    counts=[w['counts']['kills'] for w in row['nativeCounters']['weapons'] if 'kills' in w['counts']]
+    allow=False
+    if scoreboard['columns'].count('Kills')==1:
+        text=row['cells'][scoreboard['columns'].index('Kills')]
+        displayed=int(text.replace(',', '')) if INTEGER.fullmatch(text) else None
+        # Observed TDM Kills cells include assists (KillPlusAssistCount).
+        # Keep pure weapon kills distinct from that displayed elimination total.
+        assists=[w['counts']['assists'] for w in row['nativeCounters']['weapons'] if 'assists' in w['counts']]
+        compatible=displayed==sum(counts) or bool(assists) and displayed==sum(counts)+sum(assists)
+        allow=bool(counts) and displayed is not None and displayed<=10**12 and compatible
+    elif 'Kills' not in scoreboard['columns']:
+        allow=native_kill_fallback(row, scoreboard)
+    return {'weaponStats':evidence(row['nativeCounters'], allow_kills=allow)}
+
+
+def native_kill_fallback(row, scoreboard):
+    context=row.get('nativeCounters',{}).get('context',{})
+    return (scoreboard['isFreeForAll'] and scoreboard.get('modeName')=='Gun Game'
+            and context.get('gameMode')=='PortalWarsGameVariant:GV_GunGame_FFA_Default'
+            and context.get('variantCategory')=='VariantCategory.Arena.GunGame'
+            and context.get('mapCategory')=='MapCategory.Arena')

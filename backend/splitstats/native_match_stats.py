@@ -3,7 +3,8 @@ from .native_counters import validate_context
 
 PROFILE = "gf1047-match-counts-v1"
 COUNTERS = {"mvps":"performance.mvps", "teamMvps":"performance.team_mvps",
-            "bestOnTeam":"performance.best_on_team", "teabags":"social.teabags"}
+            "bestOnTeam":"performance.best_on_team", "teabags":"social.teabags",
+            "quickSwapKills":"combat.quick_swap_kills", "portalKills":"combat.portal_kills"}
 
 
 def validate(value, game_team_id=None):
@@ -15,7 +16,7 @@ def validate(value, game_team_id=None):
     require(isinstance(counts,dict) and bool(counts) and set(counts)<=COUNTERS.keys(),
             "Unknown native match counters.")
     for key, count in counts.items():
-        require(type(count) is int and 0<=count<=(10**12 if key=="teabags" else 1),
+        require(type(count) is int and 0<=count<=(1 if key in ("mvps","teamMvps","bestOnTeam") else 10**12),
                 "Invalid native match counter value.")
     return value
 

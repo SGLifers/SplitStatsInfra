@@ -31,11 +31,6 @@ def validate(value, game_team_id=None):
         counts = weapon["counts"]
         require(isinstance(counts, dict) and bool(counts) and set(counts) <= COUNTERS.keys(),
                 "Unknown native count fields.")
-        if "kills" in counts:
-            require(context["gameMode"] == "PortalWarsGameVariant:GV_GunGame_FFA_Default"
-                    and context["variantCategory"] == "VariantCategory.Arena.GunGame"
-                    and context["mapCategory"] == "MapCategory.Arena",
-                    "Native kills require the verified Gun Game context.")
         for key, count in counts.items():
             require(type(count) is int and 0 <= count <= 10**12, "Invalid native counter value.")
             totals[key] = totals.get(key, 0) + count

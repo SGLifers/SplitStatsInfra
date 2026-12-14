@@ -12,6 +12,49 @@ class WeaponTests(unittest.TestCase):
     setUp = native_tests.CounterTests.setUp
     add = native_tests.CounterTests.add
 
+    def test_matched_native_weapon_kills_reach_tdm_player_and_match_views(self):
+        row=self.value['scoreboard']['rows'][0]
+        row['nativeCounters']['weapons'][0]['counts']['kills']=2
+        row['nativeCounters']['weapons'][1]['counts']['kills']=1
+        self.add(self.base);self.add(self.value);self.add(self.value)
+        human=next(p for p in self.service.public('matches')['matches'][0]['players'] if p['displayName']=='Alice')
+        self.assertEqual(human['metrics']['combat.kills'],3)
+        self.assertEqual(sum(w['counts'].get('kills',0) for w in human['weaponStats']['rows']),3)
+        pid=self.service.public('players')['players'][0]['playerId']
+        for query in ({},{'season':'initial'}):
+            profile=self.service.public('players/'+pid,query)
+            self.assertEqual(sum(w['counts'].get('kills',0) for w in profile['weaponStats']['rows']),3)
+
+    def test_elimination_style_scoreboards_reconcile_native_kills_plus_assists(self):
+        from splitstats.scoreboards import weapon_evidence
+        row=copy.deepcopy(self.value['scoreboard']['rows'][0])
+        row['nativeCounters']['weapons'][0]['counts'].update(kills=2,assists=1)
+        result=weapon_evidence(row,self.value['scoreboard'])['weaponStats']
+        self.assertEqual(sum(w['counts'].get('kills',0) for w in result),2)
+        row['cells'][1]='4'
+        self.assertFalse(any('kills' in w['counts'] for w in weapon_evidence(row,self.value['scoreboard'])['weaponStats']))
+
+    def test_kill_reconciliation_supports_modes_without_fabricating_missing_counts(self):
+        from splitstats.scoreboards import weapon_evidence
+        from splitstats.native_counters import validate
+        for mode in ('Deathmatch','KingOfTheHill','Domination','GunGame','Hangman','Takedown'):
+            for ffa in (False,True):
+                row=copy.deepcopy(self.value['scoreboard']['rows'][0])
+                native=row['nativeCounters']
+                native['context']['gameMode']='PortalWarsGameVariant:GV_'+mode+'_Default'
+                native['weapons'][0]['counts']['kills']=3
+                validate(native)
+                board={**self.value['scoreboard'],'isFreeForAll':ffa}
+                weapons=weapon_evidence(row,board)['weaponStats']
+                self.assertEqual(sum(w['counts'].get('kills',0) for w in weapons),3)
+                for text in ('0','2','unknown'):
+                    row['cells'][1]=text
+                    weapons=weapon_evidence(row,board)['weaponStats']
+                    self.assertFalse(any('kills' in w['counts'] for w in weapons))
+                    self.assertTrue(any('shotsFired' in w['counts'] for w in weapons))
+                row['cells'][1]='3';board['columns']=board['columns']+['Kills'];row['cells'].append('3')
+                self.assertFalse(any('kills' in w['counts'] for w in weapon_evidence(row,board)['weaponStats']))
+
     def test_http_player_playlist_history_and_filter_boundaries(self):
         self.add(self.base);self.add(self.value)
         pid=self.service.public('players')['players'][0]['playerId']

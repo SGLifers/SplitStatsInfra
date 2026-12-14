@@ -63,14 +63,16 @@ class CounterTests(unittest.TestCase):
         del value['scoreboard']['rows'][0]['nativeCounters']
         self.assertNotIn('combat.kills',human(value)['metrics'])
 
-    def test_kills_require_verified_gun_game_context_and_ffa_scoreboard(self):
-        _,value=self.gun_game()
-        for change in [lambda v:v['scoreboard'].update(isFreeForAll=False),
-                       lambda v:v['scoreboard'].update(modeName='Team Deathmatch'),
-                       lambda v:v['scoreboard']['rows'][0]['nativeCounters']['context'].update(gameMode='PortalWarsGameVariant:GV_Deathmatch_Team_1round_Default'),
-                       lambda v:v['scoreboard']['rows'][0]['nativeCounters']['context'].update(variantCategory='VariantCategory.Arena.Deathmatch')]:
-            invalid=copy.deepcopy(value);change(invalid)
-            with self.subTest(change=change),self.assertRaises(Problem):validate(invalid)
+    def test_native_weapon_evidence_does_not_expand_missing_column_fallback(self):
+        base,value=self.gun_game()
+        value['scoreboard'].update(modeName='Team Deathmatch',isFreeForAll=False)
+        value['scoreboard']['rows'][0]['nativeCounters']['context'].update(
+            gameMode='PortalWarsGameVariant:GV_Deathmatch_Team_1round_Default',
+            variantCategory='VariantCategory.Arena.Deathmatch')
+        validate(value)
+        human=next(p for p in consolidate([base,value])['participants'] if not p['isBot'])
+        self.assertNotIn('combat.kills',human['metrics'])
+        self.assertFalse(any('kills' in w['counts'] for w in human.get('weaponStats',[])))
 
     def test_arena_biome_context_reaches_public_stats_without_losing_its_scope(self):
         self.base['mode'] = {'family':'arena_royale','rulesScope':'unknown'}
